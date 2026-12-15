@@ -3,30 +3,20 @@
 *.tfstate
 *.tfstate.*
 .terraform.lock.hcl
+tfplan.binary
+plan.json
 
 # Vault unseal key and root token (created by vault/setup.sh)
 vault/.vault-init.json
 
-# Executables
+# Binaries
 *.exe
+bin/
+dist/
+
+# Local tooling
+setup-v1.sh
 
 # OS
 .DS_Store
 Thumbs.db
-# Terraform
-terraform/.terraform/
-terraform/*.tfstate*
-terraform/tfplan.binary
-terraform/plan.json
-
-# Terraform
-terraform/.terraform/
-terraform/*.tfstate*
-terraform/tfplan.binary
-terraform/plan.json
-
-# Terraform
-terraform/.terraform/
-terraform/*.tfstate*
-terraform/tfplan.binary
-terraform/plan.json
