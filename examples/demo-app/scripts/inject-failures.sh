@@ -4,7 +4,7 @@
 # container and bring it back to Ready.
 #
 #   scripts/inject-failures.sh [COUNT]          default COUNT=10
-#   INTERVAL=30 NAMESPACE=neuroops OUTPUT=loadtest/results/failures.csv scripts/inject-failures.sh 20
+#   INTERVAL=30 NAMESPACE=neuroops OUTPUT=examples/demo-app/loadtest/results/failures.csv examples/demo-app/scripts/inject-failures.sh 20
 #
 # Run loadtest/traffic.js at the same time to measure availability during the
 # failures. Use hpa.minReplicas >= 2, otherwise every restart is downtime.

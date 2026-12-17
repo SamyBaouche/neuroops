@@ -1,6 +1,8 @@
 # Values used by Argo CD (GitOps). The CI pipeline rewrites image.repository
 # and image.tag on every merge to main, so the cluster always runs the image
 # built from the latest commit.
+# Resource names stay "neuroops-api" (see templates/_helpers.tpl).
+nameOverride: ""
 image:
   repository: 554448410739.dkr.ecr.us-east-1.amazonaws.com/kubepulse-aws
   tag: 3780d6f019d9b0e135ca267af8a309325cdb32ce

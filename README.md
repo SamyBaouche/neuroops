@@ -2,10 +2,10 @@
 
 A small Go API on Kubernetes that restarts itself when it fails, adds pods when CPU is high, and sends a Slack message when something breaks.
 
-[![Go 1.26](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)](app/go.mod)
-[![Kubernetes](https://img.shields.io/badge/Kubernetes-Minikube-326CE5?logo=kubernetes&logoColor=white)](charts/neuroops)
-[![Helm](https://img.shields.io/badge/Helm-chart-0F1689?logo=helm&logoColor=white)](charts/neuroops/Chart.yaml)
-[![Prometheus](https://img.shields.io/badge/Prometheus-alerts-E6522C?logo=prometheus&logoColor=white)](charts/neuroops/templates/prometheusrule.yaml)
+[![Go 1.26](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)](examples/demo-app/go.mod)
+[![Kubernetes](https://img.shields.io/badge/Kubernetes-Minikube-326CE5?logo=kubernetes&logoColor=white)](charts/demo-app)
+[![Helm](https://img.shields.io/badge/Helm-chart-0F1689?logo=helm&logoColor=white)](charts/demo-app/Chart.yaml)
+[![Prometheus](https://img.shields.io/badge/Prometheus-alerts-E6522C?logo=prometheus&logoColor=white)](charts/demo-app/templates/prometheusrule.yaml)
 [![Vault](https://img.shields.io/badge/Vault-secrets-000000?logo=vault&logoColor=FFEC6E)](vault/setup.sh)
 [![CI](https://github.com/SamyBaouche/neuroops/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/SamyBaouche/neuroops/actions/workflows/ci-cd.yml)
 
@@ -13,7 +13,7 @@ Personal project by [Samy Baouche](https://github.com/SamyBaouche). I ran it on 
 
 ## What it does
 
-The API is in `app/` (Go 1.26, port 8080):
+The API is in `examples/demo-app/` (Go 1.26, port 8080):
 
 | Path | What it is for |
 | --- | --- |
@@ -89,12 +89,12 @@ A push to `main` is the deploy:
 
 1. GitHub Actions runs `go test -race`.
 2. `docker buildx` builds `linux/amd64` and `linux/arm64` and pushes both the commit SHA and `latest` to ECR repository `kubepulse-aws`.
-3. The `gitops-update` job uses `yq` to set `image.repository` and `image.tag` in `charts/neuroops/values.yaml`, then commits `chore(gitops): deploy <sha> [skip ci]`.
+3. The `gitops-update` job uses `yq` to set `image.repository` and `image.tag` in `charts/demo-app/values.yaml`, then commits `chore(gitops): deploy <sha> [skip ci]`.
 4. Argo CD (`argocd/application.yaml`) syncs that commit on its own (`automated`, `prune`, `selfHeal`) onto Minikube.
 
 I checked this end to end. A commit that changed the root message was running in the pods. The image tag was the commit SHA `346bc1e`. I did not run `kubectl` or `helm` for that deploy. Commit to pods took about 10 minutes: CI about 8 minutes, mostly the arm64 build under QEMU, then Argo CD, which polls Git every 3 minutes.
 
-Git is the source of truth. `charts/neuroops/values.yaml` holds `hpa.minReplicas: 2`, `alerting.slack.enabled: true`, readiness every 1 second, and `imagePullSecrets`. Those are not `--set` flags.
+Git is the source of truth. `charts/demo-app/values.yaml` holds `hpa.minReplicas: 2`, `alerting.slack.enabled: true`, readiness every 1 second, and `imagePullSecrets`. Those are not `--set` flags.
 
 The ECR repository already existed outside Terraform. I brought it into state with `terraform import` and saw 0 drift. Terraform also sets a lifecycle policy that keeps the 30 most recent images. It still does not create a VPC or EKS.
 
@@ -108,22 +108,22 @@ Leave the `minikube service` terminal open. On a Mac with the Docker driver, tha
 minikube start --driver=docker --cpus=4 --memory=8192
 minikube addons enable metrics-server
 
-minikube image build -t neuroops:local app/
-helm upgrade --install neuroops charts/neuroops -n neuroops --create-namespace \
-  -f charts/neuroops/values-local.yaml
+minikube image build -t neuroops:local examples/demo-app/
+helm upgrade --install neuroops charts/demo-app -n neuroops --create-namespace \
+  -f charts/demo-app/values-local.yaml
 
 ./monitoring/install.sh
-helm upgrade neuroops charts/neuroops -n neuroops \
-  -f charts/neuroops/values-local.yaml \
+helm upgrade neuroops charts/demo-app -n neuroops \
+  -f charts/demo-app/values-local.yaml \
   --set tracing.enabled=true
 
 SLACK_WEBHOOK_URL=https://hooks.slack.com/services/XXX ./vault/setup.sh
-helm upgrade neuroops charts/neuroops -n neuroops \
-  -f charts/neuroops/values-local.yaml \
+helm upgrade neuroops charts/demo-app -n neuroops \
+  -f charts/demo-app/values-local.yaml \
   --set tracing.enabled=true
 ```
 
-`hpa.minReplicas`, Slack alerting, the readiness period, and `imagePullSecrets` already live in `charts/neuroops/values.yaml`. Do not pass them with `--set`. Keep `-f charts/neuroops/values-local.yaml` on these local commands or the pod will try to pull the ECR image instead of `neuroops:local`.
+`hpa.minReplicas`, Slack alerting, the readiness period, and `imagePullSecrets` already live in `charts/demo-app/values.yaml`. Do not pass them with `--set`. Keep `-f charts/demo-app/values-local.yaml` on these local commands or the pod will try to pull the ECR image instead of `neuroops:local`.
 
 Pushing to `main` is the path that updates the cluster through Argo CD. These Helm commands are only for a fully local image.
 
@@ -132,10 +132,10 @@ Pushing to `main` is the path that updates the cluster through Argo CD. These He
 minikube service neuroops-service -n neuroops --url
 
 # terminal 2
-k6 run -e BASE_URL="$URL" -e VUS=100 -e DURATION=2m loadtest/traffic.js
-k6 run -e BASE_URL="$URL" -e VUS=100 -e DURATION=6m loadtest/traffic.js
-INTERVAL=30 ./scripts/inject-failures.sh 10
-k6 run -e BASE_URL="$URL" loadtest/autoscale.js
+k6 run -e BASE_URL="$URL" -e VUS=100 -e DURATION=2m examples/demo-app/loadtest/traffic.js
+k6 run -e BASE_URL="$URL" -e VUS=100 -e DURATION=6m examples/demo-app/loadtest/traffic.js
+INTERVAL=30 ./examples/demo-app/scripts/inject-failures.sh 10
+k6 run -e BASE_URL="$URL" examples/demo-app/loadtest/autoscale.js
 ```
 
 Grafana: `kubectl port-forward svc/neuroops-monitoring-grafana 3000:80 -n monitoring`, user `admin`. The password is in the secret `neuroops-monitoring-grafana`.
@@ -165,16 +165,14 @@ After a reboot Vault is sealed. Run `./vault/setup.sh` again to unseal it. The u
 ## Layout
 
 ```text
-app/            Go API and Dockerfile
-cli-go/         terminal CLI
-charts/neuroops Helm chart
-monitoring/     Prometheus, Grafana, Loki, Tempo
-vault/          Vault install script
-loadtest/       k6 scripts
-scripts/        injects /fail into a random pod
-terraform/      ECR only
-argocd/         Argo CD app that syncs main
-docs/images/    screenshots
+examples/demo-app/          Go API (failure test bench), Dockerfile, k6 scripts, failure injection
+charts/demo-app/            Helm chart for the demo app
+cli-go/                     terminal CLI
+monitoring/                 Prometheus, Grafana, Loki, Tempo
+vault/                      Vault install script
+terraform/                  ECR only
+argocd/                     Argo CD app that syncs main
+docs/images/                screenshots
 ```
 
 ## Author
