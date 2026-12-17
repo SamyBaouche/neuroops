@@ -1,5 +1,6 @@
 {{- define "neuroops.name" -}}
-{{- printf "%s-api" .Chart.Name | trunc 63 | trimSuffix "-" -}}
+{{- /* Fixed name so renaming the chart does not change the Deployment selector (immutable). */ -}}
+{{- .Values.nameOverride | default "neuroops-api" | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
 {{- define "neuroops.selectorLabels" -}}

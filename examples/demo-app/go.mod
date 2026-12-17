@@ -1,4 +1,4 @@
-module neuroops
+module github.com/SamyBaouche/neuroops/examples/demo-app
 
 go 1.26.0
 

@@ -8,7 +8,7 @@ spec:
   source:
     repoURL: https://github.com/SamyBaouche/neuroops.git
     targetRevision: main
-    path: charts/neuroops
+    path: charts/demo-app
     helm:
       valueFiles:
         - values.yaml
