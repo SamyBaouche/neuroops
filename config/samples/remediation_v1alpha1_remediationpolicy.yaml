@@ -4,6 +4,23 @@ metadata:
   labels:
     app.kubernetes.io/name: neuroops
     app.kubernetes.io/managed-by: kustomize
-  name: remediationpolicy-sample
+  name: default
 spec:
-  # TODO(user): Add fields here
+  # dry-run: report only | pr: open a pull request | auto: patch the cluster
+  mode: dry-run
+  namespaceSelector:
+    matchLabels:
+      neuroops.io/enabled: "true"
+  remediators:
+    oomKill:
+      enabled: true
+      increasePercent: 50
+      maxMemory: 2Gi
+  # Needed only in pr mode:
+  # gitops:
+  #   repository: SamyBaouche/neuroops
+  #   baseBranch: main
+  #   valuesPath: charts/demo-app/values.yaml
+  #   tokenSecretRef:
+  #     name: neuroops-github
+  #     key: token
