@@ -32,17 +32,12 @@ import (
 
 var _ = Describe("RemediationPolicy Controller", func() {
 	Context("When reconciling a resource", func() {
-		const (
-			resourceName      = "test-resource"
-			resourceNamespace = "default"
-		)
+		// RemediationPolicy is cluster-scoped: no namespace.
+		const resourceName = "test-resource"
 
 		ctx := context.Background()
 
-		typeNamespacedName := types.NamespacedName{
-			Name:      resourceName,
-			Namespace: resourceNamespace,
-		}
+		typeNamespacedName := types.NamespacedName{Name: resourceName}
 		remediationpolicy := &remediationv1alpha1.RemediationPolicy{}
 
 		BeforeEach(func() {
@@ -50,11 +45,7 @@ var _ = Describe("RemediationPolicy Controller", func() {
 			err := k8sClient.Get(ctx, typeNamespacedName, remediationpolicy)
 			if err != nil && errors.IsNotFound(err) {
 				resource := &remediationv1alpha1.RemediationPolicy{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      resourceName,
-						Namespace: resourceNamespace,
-					},
-					// TODO(user): Specify other spec details if needed.
+					ObjectMeta: metav1.ObjectMeta{Name: resourceName},
 				}
 				Expect(k8sClient.Create(ctx, resource)).To(Succeed())
 			}
