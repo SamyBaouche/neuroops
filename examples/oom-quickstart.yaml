@@ -1,0 +1,40 @@
+# Quick way to see NeuroOps detect an OOMKill on any cluster (kind is fine).
+#
+#   kubectl apply -f config/samples/remediation_v1alpha1_remediationpolicy.yaml
+#   kubectl apply -f examples/oom-quickstart.yaml
+#   kubectl get events -n oom-demo --field-selector reason=NeuroOpsRemediationPlanned -w
+#
+# The container asks for 200M of memory with a 128Mi limit, so the kernel
+# kills it (OOMKilled) a few seconds after it starts.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: oom-demo
+  labels:
+    neuroops.io/enabled: "true"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: memory-hog
+  namespace: oom-demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: memory-hog
+  template:
+    metadata:
+      labels:
+        app: memory-hog
+    spec:
+      containers:
+        - name: hog
+          image: polinux/stress:1.0.4
+          command: ["stress"]
+          args: ["--vm", "1", "--vm-bytes", "200M", "--vm-hang", "1"]
+          resources:
+            requests:
+              memory: 64Mi
+            limits:
+              memory: 128Mi
