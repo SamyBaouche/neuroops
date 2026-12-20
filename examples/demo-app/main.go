@@ -33,6 +33,32 @@ import (
 // atomic.Bool because handlers run concurrently.
 var isFailing atomic.Bool
 
+// oomEnabled gates /oom, which deliberately crashes the container. It is off
+// unless OOM_ENDPOINT_ENABLED=true, so a public deployment cannot be crashed
+// by accident.
+var oomEnabled atomic.Bool
+
+// oomStarted makes /oom idempotent: only the first call starts allocating.
+var oomStarted atomic.Bool
+
+// memoryHog keeps allocated chunks reachable so the garbage collector cannot
+// free them and memory keeps growing until the container limit is hit.
+var memoryHog [][]byte
+
+// allocateUntilOOM grows memory by 16 MiB every 50 ms until the kernel kills
+// the container with OOMKilled. It is a variable so tests can replace it.
+var allocateUntilOOM = func() {
+	const chunk = 16 << 20
+	for {
+		b := make([]byte, chunk)
+		for i := 0; i < len(b); i += 4096 {
+			b[i] = 1 // touch every page so it counts as resident memory
+		}
+		memoryHog = append(memoryHog, b)
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
 // registry holds every metric exposed on /metrics.
 var registry = prometheus.NewRegistry()
 
@@ -64,6 +90,7 @@ var (
 )
 
 func init() {
+	oomEnabled.Store(os.Getenv("OOM_ENDPOINT_ENABLED") == "true")
 	registry.MustRegister(
 		httpRequests,
 		httpDuration,
@@ -147,6 +174,7 @@ func newMux() *http.ServeMux {
 	handle(mux, "/ready", "/ready", readyHandler)
 	handle(mux, "/fail", "/fail", failHandler)
 	handle(mux, "/load", "/load", loadHandler)
+	handle(mux, "/oom", "/oom", oomHandler)
 
 	mux.Handle("/metrics", promhttp.HandlerFor(registry, promhttp.HandlerOpts{}))
 	return mux
@@ -256,4 +284,20 @@ func loadHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	fmt.Fprintln(w, "CPU load simulated for 5 seconds")
+}
+
+// oomHandler handles GET /oom. It starts allocating memory until the container
+// is OOMKilled, the failure the NeuroOps OOMKill remediator fixes. Disabled
+// unless OOM_ENDPOINT_ENABLED=true.
+func oomHandler(w http.ResponseWriter, r *http.Request) {
+	if !oomEnabled.Load() {
+		http.Error(w, "oom endpoint disabled (set OOM_ENDPOINT_ENABLED=true)", http.StatusForbidden)
+		return
+	}
+	if oomStarted.CompareAndSwap(false, true) {
+		slog.Warn("oom mode activated: allocating memory until the container limit is hit")
+		go allocateUntilOOM()
+	}
+	w.WriteHeader(http.StatusAccepted)
+	fmt.Fprintln(w, "allocating memory until the container is OOMKilled")
 }

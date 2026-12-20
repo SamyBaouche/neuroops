@@ -30,6 +30,8 @@ spec:
           env:
             - name: OTEL_SERVICE_NAME
               value: {{ include "neuroops.name" . }}
+            - name: OOM_ENDPOINT_ENABLED
+              value: {{ .Values.oomEndpoint.enabled | quote }}
             {{- if .Values.tracing.enabled }}
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: {{ .Values.tracing.otlpEndpoint | quote }}

@@ -69,3 +69,36 @@ func TestMetricsExposeRequestCounters(t *testing.T) {
 		}
 	}
 }
+
+func TestOOMEndpointDisabledByDefault(t *testing.T) {
+	oomEnabled.Store(false)
+	if rec := get(t, newMux(), "/oom"); rec.Code != http.StatusForbidden {
+		t.Errorf("GET /oom = %d, want 403 when disabled", rec.Code)
+	}
+}
+
+func TestOOMEndpointStartsAllocationOnce(t *testing.T) {
+	calls := make(chan struct{}, 2)
+	orig := allocateUntilOOM
+	allocateUntilOOM = func() { calls <- struct{}{} }
+	oomEnabled.Store(true)
+	oomStarted.Store(false)
+	t.Cleanup(func() {
+		allocateUntilOOM = orig
+		oomEnabled.Store(false)
+		oomStarted.Store(false)
+	})
+	mux := newMux()
+
+	for range 2 {
+		if rec := get(t, mux, "/oom"); rec.Code != http.StatusAccepted {
+			t.Fatalf("GET /oom = %d, want 202", rec.Code)
+		}
+	}
+	<-calls
+	select {
+	case <-calls:
+		t.Fatal("allocation started twice, want once")
+	default:
+	}
+}
