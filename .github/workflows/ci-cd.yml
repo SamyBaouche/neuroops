@@ -42,8 +42,16 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    # Two merges in a row used to race: both runs edited image.tag and the
+    # second rebase conflicted. Runs now queue one at a time, and each one
+    # edits the latest main instead of the commit that triggered it.
+    concurrency:
+      group: gitops-update-main
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - name: Bump image in values.yaml
         run: |
           yq -i '.image.repository = "${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/${{ env.ECR_REPOSITORY }}"' charts/demo-app/values.yaml
@@ -55,5 +63,4 @@ jobs:
           git add charts/demo-app/values.yaml
           git diff --cached --quiet && exit 0
           git commit -m "chore(gitops): deploy ${GITHUB_SHA::7} [skip ci]"
-          git pull --rebase origin main
           git push origin HEAD:main
