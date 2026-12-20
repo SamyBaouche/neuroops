@@ -13,11 +13,23 @@ imagePullSecrets: [{name: awsecr-cred}]
 # Ignored while the HPA is enabled: the HPA owns the replica count.
 replicaCount: 1
 containerPort: 8080
+# The memory limit is what /oom hits. NeuroOps raises it by pull request
+# when the container is OOMKilled.
 resources:
   requests:
     cpu: 100m
+    memory: 64Mi
   limits:
     cpu: 500m
+    memory: 128Mi
+# GET /oom allocates memory until the container is OOMKilled (failure test
+# bench for the NeuroOps OOMKill remediator).
+oomEndpoint:
+  enabled: true
+# Keeps at least one pod serving during node drains and cluster upgrades.
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
 livenessProbe:
   httpGet:
     path: /health
