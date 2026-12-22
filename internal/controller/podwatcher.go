@@ -125,7 +125,7 @@ func (r *PodWatcher) report(
 	}
 	r.Recorder.Eventf(target, corev1.EventTypeWarning, reason, "[%s] %s (policy %s, mode %s)",
 		f.Remediator, message, policy.Name, mode)
-	log.Info("remediation "+result, "remediator", f.Remediator, "workload", f.Workload.String(),
+	log.Info("remediation decided", "result", result, "remediator", f.Remediator, "workload", f.Workload.String(),
 		"container", f.Container, "reason", f.Reason, "policy", policy.Name, "mode", mode, "message", message)
 
 	if r.Notifier != nil {
