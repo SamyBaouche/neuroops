@@ -1,0 +1,17 @@
+apiVersion: v2
+name: neuroops
+description: >-
+  Kubernetes operator that detects failing workloads (OOMKilled, CrashLoopBackOff,
+  ImagePullBackOff, stuck rollouts), plans fixes within declarative guardrails and
+  reports them or opens GitOps pull requests. Also turns SLOs into burn-rate alerts.
+type: application
+version: 0.2.0
+appVersion: "0.2.0"
+kubeVersion: ">=1.30.0-0"
+home: https://github.com/SamyBaouche/neuroops
+sources:
+  - https://github.com/SamyBaouche/neuroops
+keywords: [kubernetes, operator, sre, gitops, remediation, slo]
+maintainers:
+  - name: Samy Baouche
+    url: https://github.com/SamyBaouche

@@ -1,0 +1,20 @@
+NeuroOps {{ .Chart.AppVersion }} is installed in {{ .Release.Namespace }}.
+
+1. Opt a namespace in (the default policy only watches labelled namespaces):
+
+   kubectl label namespace <your-namespace> neuroops.io/enabled=true
+
+2. Watch what NeuroOps decides:
+
+   kubectl get events -A --field-selector reason=NeuroOpsRemediationPlanned -w
+   kubectl get remediationpolicies
+   kubectl logs -n {{ .Release.Namespace }} deploy/{{ include "neuroops.fullname" . }} | grep neuroops.audit
+
+{{- if eq .Values.policy.mode "pr" }}
+
+3. pr mode reads a GitHub token from a Secret in {{ .Release.Namespace }}:
+
+   kubectl create secret generic neuroops-github -n {{ .Release.Namespace }} --from-literal=token=<token>
+{{- end }}
+
+Try it: kubectl apply -f https://raw.githubusercontent.com/SamyBaouche/neuroops/main/examples/oom-quickstart.yaml

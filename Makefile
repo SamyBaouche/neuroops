@@ -106,6 +106,28 @@ lint-fix: golangci-lint ## Run golangci-lint linter and perform fixes
 lint-config: golangci-lint ## Verify golangci-lint linter configuration
 	"$(GOLANGCI_LINT)" config verify
 
+##@ Helm
+
+HELM ?= helm
+CHART ?= charts/neuroops
+
+.PHONY: helm-sync
+helm-sync: manifests ## Copy the generated CRDs and the Grafana dashboard into the chart.
+	cp config/crd/bases/*.yaml $(CHART)/crds/
+	cp config/grafana/neuroops-operator-dashboard.json $(CHART)/dashboards/
+
+.PHONY: helm-lint
+helm-lint: helm-sync ## Lint and render the operator chart.
+	$(HELM) lint $(CHART)
+	$(HELM) template neuroops $(CHART) -n neuroops-system > /dev/null
+
+.PHONY: helm-kind
+helm-kind: ## Build the image, load it into kind and install the chart (cluster: KIND_DEV_CLUSTER).
+	$(MAKE) docker-build IMG=neuroops:dev
+	$(KIND) load docker-image neuroops:dev --name $(KIND_DEV_CLUSTER)
+	$(HELM) upgrade --install neuroops $(CHART) -n neuroops-system --create-namespace \
+		--set image.repository=neuroops --set image.tag=dev --set image.pullPolicy=Never --wait
+
 ##@ Build
 
 .PHONY: build

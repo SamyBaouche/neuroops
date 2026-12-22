@@ -80,3 +80,45 @@ jobs:
         run: |
           kubectl logs -n neuroops-system -l control-plane=controller-manager --tail=200 || true
           kubectl get events -A --sort-by=.lastTimestamp | tail -n 50 || true
+
+  helm:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: azure/setup-helm@v4
+      - name: Chart CRDs and dashboard match the generated ones
+        run: |
+          cp config/crd/bases/*.yaml charts/neuroops/crds/
+          cp config/grafana/neuroops-operator-dashboard.json charts/neuroops/dashboards/
+          if ! git diff --exit-code -- charts/neuroops; then
+            echo "::error::Chart out of date. Run 'make helm-sync' and commit the result."
+            exit 1
+          fi
+      - name: helm lint and template
+        run: |
+          helm lint charts/neuroops
+          helm template neuroops charts/neuroops -n neuroops-system > /dev/null
+          helm template neuroops charts/neuroops -n neuroops-system \
+            --set metrics.secure=true --set metrics.serviceMonitor.enabled=true \
+            --set dashboard.enabled=true --set slack.enabled=true --set ai.enabled=true \
+            --api-versions monitoring.coreos.com/v1/ServiceMonitor > /dev/null
+      - name: Install on a fresh kind cluster
+        run: |
+          go install sigs.k8s.io/kind@latest
+          kind create cluster --name helm-test
+          make docker-build IMG=neuroops:ci
+          kind load docker-image neuroops:ci --name helm-test
+          helm install neuroops charts/neuroops -n neuroops-system --create-namespace \
+            --set image.repository=neuroops --set image.tag=ci --set image.pullPolicy=Never \
+            --wait --timeout 3m
+          kubectl get remediationpolicy default
+          kubectl get crd servicelevelobjectives.remediation.neuroops.io
+      - name: Operator logs on failure
+        if: failure()
+        run: |
+          kubectl -n neuroops-system describe deploy/neuroops || true
+          kubectl -n neuroops-system logs deploy/neuroops --tail=200 || true

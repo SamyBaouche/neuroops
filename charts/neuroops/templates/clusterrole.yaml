@@ -1,0 +1,68 @@
+# Least privilege: NeuroOps reads workloads and writes only events, its own
+# status and (for SLOs) PrometheusRules. It has no write access to
+# Deployments: fixes go through GitOps pull requests. auto mode is not
+# implemented; when it is, patching Deployments will sit behind its own value.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "neuroops.fullname" . }}
+  labels:
+    {{- include "neuroops.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: [namespaces, pods]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [deployments, replicasets]
+    verbs: [get, list, watch]
+  - apiGroups: ["", events.k8s.io]
+    resources: [events]
+    verbs: [create, patch]
+  - apiGroups: [remediation.neuroops.io]
+    resources: [remediationpolicies, servicelevelobjectives]
+    verbs: [get, list, watch]
+  - apiGroups: [remediation.neuroops.io]
+    resources: [remediationpolicies/status, servicelevelobjectives/status]
+    verbs: [get, update, patch]
+  {{- if .Values.slo.enabled }}
+  - apiGroups: [monitoring.coreos.com]
+    resources: [prometheusrules]
+    verbs: [get, list, watch, create, update, patch]
+  {{- end }}
+  {{- if and .Values.metrics.enabled .Values.metrics.secure }}
+  # Secure metrics check the scraper's token and permissions.
+  - apiGroups: [authentication.k8s.io]
+    resources: [tokenreviews]
+    verbs: [create]
+  - apiGroups: [authorization.k8s.io]
+    resources: [subjectaccessreviews]
+    verbs: [create]
+  {{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "neuroops.fullname" . }}
+  labels:
+    {{- include "neuroops.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "neuroops.fullname" . }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "neuroops.serviceAccountName" . }}
+    namespace: {{ .Release.Namespace }}
+{{- if and .Values.metrics.enabled .Values.metrics.secure }}
+---
+# Grant this to whatever scrapes /metrics (e.g. the Prometheus service account).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "neuroops.fullname" . }}-metrics-reader
+  labels:
+    {{- include "neuroops.labels" . | nindent 4 }}
+rules:
+  - nonResourceURLs: [/metrics]
+    verbs: [get]
+{{- end }}

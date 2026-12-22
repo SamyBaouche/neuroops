@@ -1,0 +1,99 @@
+# Default values for the NeuroOps operator.
+
+image:
+  repository: ghcr.io/samybaouche/neuroops
+  # Defaults to the chart appVersion.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+# One replica is enough: leader election keeps a second one idle.
+replicaCount: 1
+
+serviceAccount:
+  create: true
+  # Defaults to the release fullname.
+  name: ""
+  annotations: {}
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 64Mi
+  limits:
+    cpu: 500m
+    memory: 128Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+podAnnotations: {}
+
+# Optional Slack notifications: a Secret in the release namespace that holds
+# an incoming webhook URL. The chart never takes the URL itself as a value.
+slack:
+  enabled: false
+  secretName: neuroops-slack
+  secretKey: webhook-url
+
+# A default RemediationPolicy, created with the chart. dry-run only reports
+# (Kubernetes events, optional Slack). For pr mode, create a Secret with a
+# GitHub token in the release namespace and set gitops below.
+policy:
+  create: true
+  name: default
+  mode: dry-run
+  # Only namespaces with this label are watched.
+  namespaceSelector:
+    matchLabels:
+      neuroops.io/enabled: "true"
+  remediators: {}
+  guardrails:
+    maxPullRequestsPerHour: 3
+    maxMemory: 4Gi
+    maxReplicas: 10
+    excludedNamespaces: []
+  # gitops:
+  #   repository: owner/repo
+  #   baseBranch: main
+  #   valuesPath: charts/app/values.yaml
+  #   tokenSecretRef:
+  #     name: neuroops-github
+  #     key: token
+  gitops: {}
+
+metrics:
+  enabled: true
+  port: 8080
+  # true serves /metrics over HTTPS with Kubernetes authn/authz (the chart then
+  # grants TokenReview and SubjectAccessReview); false serves plain HTTP inside
+  # the cluster.
+  secure: false
+  serviceMonitor:
+    # Needs the Prometheus Operator (kube-prometheus-stack).
+    enabled: false
+    interval: 30s
+    # kube-prometheus-stack selects monitors with its release label.
+    labels: {}
+
+# Grafana dashboard ConfigMap, picked up by the Grafana sidecar
+# (grafana_dashboard: "1").
+dashboard:
+  enabled: false
+  labels:
+    grafana_dashboard: "1"
+
+# ServiceLevelObjective support: lets the operator manage PrometheusRules.
+slo:
+  enabled: true
+
+# AI-assisted diagnosis, off by default. Read by the operator from v0.9;
+# with enabled: false nothing leaves the cluster.
+ai:
+  enabled: false
+  # bedrock or ollama
+  provider: bedrock
+  model: amazon.nova-lite-v1:0
+  region: us-east-1
+  ollamaURL: http://ollama.ollama.svc:11434

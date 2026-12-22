@@ -1,0 +1,26 @@
+{{- if .Values.policy.create }}
+apiVersion: remediation.neuroops.io/v1alpha1
+kind: RemediationPolicy
+metadata:
+  name: {{ .Values.policy.name }}
+  labels:
+    {{- include "neuroops.labels" . | nindent 4 }}
+spec:
+  mode: {{ .Values.policy.mode }}
+  {{- with .Values.policy.namespaceSelector }}
+  namespaceSelector:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with .Values.policy.remediators }}
+  remediators:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with .Values.policy.guardrails }}
+  guardrails:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with .Values.policy.gitops }}
+  gitops:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+{{- end }}
