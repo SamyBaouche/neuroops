@@ -12,25 +12,25 @@ var (
 	findingsTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: "neuroops_findings_total",
 		Help: "Incidents detected, one per incident (deduplicated), by remediator.",
-	}, []string{"remediator"})
+	}, []string{labelRemediator})
 
 	remediationsTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: "neuroops_remediations_total",
 		Help: "Remediation decisions by remediator, mode and result " +
 			"(reported, diagnosed, refused, rate-limited, pr-opened, failed).",
-	}, []string{"remediator", "mode", "result"})
+	}, []string{labelRemediator, "mode", "result"})
 
 	detectToPRSeconds = prometheus.NewHistogramVec(prometheus.HistogramOpts{
 		Name:    "neuroops_detect_to_pr_seconds",
 		Help:    "Time from detecting an incident to its pull request being open.",
 		Buckets: []float64{0.5, 1, 2, 5, 10, 30, 60, 120, 300},
-	}, []string{"remediator"})
+	}, []string{labelRemediator})
 
 	mttrSeconds = prometheus.NewHistogramVec(prometheus.HistogramOpts{
 		Name:    "neuroops_mttr_seconds",
 		Help:    "Time from detecting an incident to the workload being fully available again.",
 		Buckets: []float64{30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 14400},
-	}, []string{"remediator"})
+	}, []string{labelRemediator})
 
 	openIncidents = prometheus.NewGauge(prometheus.GaugeOpts{
 		Name: "neuroops_open_incidents",
@@ -41,3 +41,6 @@ var (
 func init() {
 	metrics.Registry.MustRegister(findingsTotal, remediationsTotal, detectToPRSeconds, mttrSeconds, openIncidents)
 }
+
+// labelRemediator is the metric label naming the remediator.
+const labelRemediator = "remediator"

@@ -188,12 +188,12 @@ func (r *PodWatcher) report(
 	}
 
 	remediationsTotal.WithLabelValues(f.Remediator, string(mode), out.result).Inc()
-	if out.result == "pr-opened" {
+	if out.result == resultPROpened {
 		detectToPRSeconds.WithLabelValues(f.Remediator).Observe(time.Since(detectedAt(f)).Seconds())
 	}
 
 	eventType := corev1.EventTypeWarning
-	if out.result == "pr-opened" {
+	if out.result == resultPROpened {
 		eventType = corev1.EventTypeNormal
 	}
 	r.Recorder.Eventf(target, eventType, out.reason, "[%s] %s (policy %s, mode %s)",
@@ -294,7 +294,7 @@ func (r *PodWatcher) openPullRequest(
 	if res.AlreadyOpen {
 		msg = "Pull request already open: " + res.URL
 	}
-	return outcome{reason: ReasonPullRequestOpened, result: "pr-opened", message: msg, url: res.URL}
+	return outcome{reason: ReasonPullRequestOpened, result: resultPROpened, message: msg, url: res.URL}
 }
 
 func (r *PodWatcher) githubToken(ctx context.Context, ref remediationv1alpha1.SecretKeyRef) (string, error) {
@@ -504,3 +504,6 @@ func (r *PodWatcher) podsOfStuckDeployment(ctx context.Context, obj client.Objec
 	}
 	return reqs
 }
+
+// resultPROpened is the outcome when a pull request is open for the fix.
+const resultPROpened = "pr-opened"
