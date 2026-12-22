@@ -15,12 +15,16 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/handler"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	remediationv1alpha1 "github.com/SamyBaouche/neuroops/api/v1alpha1"
+	"github.com/SamyBaouche/neuroops/pkg/audit"
 	"github.com/SamyBaouche/neuroops/pkg/gitops"
 	"github.com/SamyBaouche/neuroops/pkg/notify"
 	"github.com/SamyBaouche/neuroops/pkg/remediator"
+	"github.com/SamyBaouche/neuroops/pkg/remediators/rollout"
 )
 
 // EventRecorder is the part of record.EventRecorder NeuroOps uses.
@@ -68,8 +72,11 @@ type PodWatcher struct {
 	SecretReader client.Reader
 	// Namespace is where the operator runs and where its Secrets live.
 	Namespace string
+	// Audit records every decision as a JSON line. Nil disables it.
+	Audit *audit.Logger
 
-	seen *dedupe
+	seen  *dedupe
+	prMax *rateLimiter
 }
 
 // +kubebuilder:rbac:groups="",resources=pods,verbs=get;list;watch
@@ -83,7 +90,7 @@ type PodWatcher struct {
 
 // Reconcile runs every remediator against the pod.
 func (r *PodWatcher) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
-	if strings.HasPrefix(req.Namespace, "kube-") {
+	if protectedNamespace(req.Namespace, r.Namespace) {
 		return ctrl.Result{}, nil
 	}
 	log := logf.FromContext(ctx)
@@ -110,6 +117,11 @@ func (r *PodWatcher) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 				"remediator", rem.Name(), "workload", finding.Workload.String(), "reason", finding.Reason)
 			continue
 		}
+		if excludedByPolicy(&policy.Spec, pod.Namespace) {
+			log.V(1).Info("failure detected in a namespace excluded by the policy guardrails",
+				"remediator", rem.Name(), "namespace", pod.Namespace, "policy", policy.Name)
+			continue
+		}
 		key := rem.Name() + "/" + finding.Workload.String() + "/" + finding.Container
 		if !r.dedupe().firstSeen(key) {
 			continue
@@ -119,6 +131,7 @@ func (r *PodWatcher) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		if err != nil {
 			return ctrl.Result{}, fmt.Errorf("%s plan: %w", rem.Name(), err)
 		}
+		plan = enforceCaps(plan, &policy.Spec)
 		if err := r.report(ctx, policy, &pod, plan); err != nil {
 			return ctrl.Result{}, err
 		}
@@ -129,7 +142,7 @@ func (r *PodWatcher) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 // outcome is what happened to a plan, reported as event, log, Slack and status.
 type outcome struct {
 	reason  string
-	result  string // reported, diagnosed, refused, pr-opened, failed
+	result  string // reported, diagnosed, refused, rate-limited, pr-opened, failed
 	message string
 	url     string
 }
@@ -142,8 +155,12 @@ func (r *PodWatcher) report(
 ) error {
 	log := logf.FromContext(ctx)
 	f := plan.Finding
-	mode := policy.Spec.Mode
+	mode := effectiveMode(&policy.Spec)
 	target, deployment := r.workload(ctx, pod, f.Workload)
+
+	// The rate limit is only checked, and counted, when a pull request would open.
+	wantsPR := mode == remediationv1alpha1.ModePR && !plan.Refused && !plan.ReportOnly
+	prLimit := maxPullRequestsPerHour(&policy.Spec)
 
 	var out outcome
 	switch {
@@ -152,7 +169,11 @@ func (r *PodWatcher) report(
 	case plan.ReportOnly:
 		// A diagnosis has nothing to change in Git: report it in every mode.
 		out = outcome{reason: ReasonDiagnosis, result: "diagnosed", message: plan.Summary}
-	case mode == remediationv1alpha1.ModePR:
+	case wantsPR && !r.rateLimiter().allow(f.Workload.Namespace, prLimit):
+		out = outcome{reason: ReasonRemediationRefused, result: "rate-limited", message: fmt.Sprintf(
+			"guardrail: already %d pull requests in namespace %s in the last hour: %s",
+			prLimit, f.Workload.Namespace, plan.Summary)}
+	case wantsPR:
 		out = r.openPullRequest(ctx, policy, deployment, plan)
 	default:
 		if mode != remediationv1alpha1.ModeDryRun {
@@ -183,6 +204,18 @@ func (r *PodWatcher) report(
 			// Slack being down must not block detection.
 			log.Error(err, "slack notification failed")
 		}
+	}
+
+	changes := make([]audit.Change, 0, len(plan.Changes))
+	for _, c := range plan.Changes {
+		changes = append(changes, audit.Change{Path: c.Path, From: c.From, To: c.To})
+	}
+	if err := r.Audit.Log(audit.Record{
+		Policy: policy.Name, Mode: string(mode), Remediator: f.Remediator, Namespace: f.Workload.Namespace,
+		Workload: f.Workload.String(), Container: f.Container, Reason: f.Reason, Result: out.result,
+		Message: out.message, PullRequestURL: out.url, Changes: changes,
+	}); err != nil {
+		log.Error(err, "audit log failed")
 	}
 
 	return r.recordLastRemediation(ctx, policy, remediationv1alpha1.LastRemediation{
@@ -400,6 +433,13 @@ func selects(sel *metav1.LabelSelector, nsLabels map[string]string) (bool, error
 	return s.Matches(labels.Set(nsLabels)), nil
 }
 
+func (r *PodWatcher) rateLimiter() *rateLimiter {
+	if r.prMax == nil {
+		r.prMax = newRateLimiter(time.Hour)
+	}
+	return r.prMax
+}
+
 func (r *PodWatcher) dedupe() *dedupe {
 	if r.seen == nil {
 		r.seen = newDedupe(incidentTTL)
@@ -410,8 +450,39 @@ func (r *PodWatcher) dedupe() *dedupe {
 // SetupWithManager registers the watcher with the manager.
 func (r *PodWatcher) SetupWithManager(mgr ctrl.Manager) error {
 	r.dedupe()
+	r.rateLimiter()
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&corev1.Pod{}).
+		// A stuck rollout shows on the Deployment, not on its pods: requeue
+		// the pods when a Deployment passes its progress deadline.
+		Watches(&appsv1.Deployment{}, handler.EnqueueRequestsFromMapFunc(r.podsOfStuckDeployment)).
 		Named("podwatcher").
 		Complete(r)
+}
+
+// podsOfStuckDeployment maps a Deployment whose rollout is stuck to its pods,
+// so the rollout remediator sees it. Other Deployments map to nothing.
+func (r *PodWatcher) podsOfStuckDeployment(ctx context.Context, obj client.Object) []reconcile.Request {
+	d, ok := obj.(*appsv1.Deployment)
+	if !ok || protectedNamespace(d.Namespace, r.Namespace) {
+		return nil
+	}
+	if stuck, _ := rollout.Stuck(d); !stuck || d.Spec.Selector == nil {
+		return nil
+	}
+	sel, err := metav1.LabelSelectorAsSelector(d.Spec.Selector)
+	if err != nil {
+		return nil
+	}
+	var pods corev1.PodList
+	inDeployment := client.MatchingLabelsSelector{Selector: sel}
+	if err := r.List(ctx, &pods, client.InNamespace(d.Namespace), inDeployment); err != nil {
+		logf.FromContext(ctx).Error(err, "list pods of a stuck deployment", "deployment", d.Name)
+		return nil
+	}
+	reqs := make([]reconcile.Request, 0, len(pods.Items))
+	for i := range pods.Items {
+		reqs = append(reqs, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(&pods.Items[i])})
+	}
+	return reqs
 }

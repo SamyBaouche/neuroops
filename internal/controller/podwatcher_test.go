@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"bytes"
 	"context"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -15,6 +16,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	remediationv1alpha1 "github.com/SamyBaouche/neuroops/api/v1alpha1"
+	"github.com/SamyBaouche/neuroops/pkg/audit"
 	"github.com/SamyBaouche/neuroops/pkg/gitops"
 	"github.com/SamyBaouche/neuroops/pkg/remediator"
 	"github.com/SamyBaouche/neuroops/pkg/remediators/oomkill"
@@ -251,6 +253,66 @@ var _ = Describe("PodWatcher in dry-run mode", func() {
 		Expect(opener.requests).To(BeEmpty())
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(policy), policy)).To(Succeed())
 		Expect(policy.Status.LastRemediation.Result).To(Equal("diagnosed"))
+	})
+
+	It("skips namespaces excluded by the policy guardrails", func() {
+		createNamespace("oom-excluded", true)
+		spec := remediationv1alpha1.RemediationPolicySpec{
+			Mode:       remediationv1alpha1.ModeDryRun,
+			Guardrails: &remediationv1alpha1.GuardrailsSpec{ExcludedNamespaces: []string{"oom-excluded"}},
+		}
+		createPolicyWith("excluding-policy", spec)
+		key := createOOMKilledPod("oom-excluded", nil)
+		watcher, rec := newWatcher()
+
+		_, err := watcher.Reconcile(ctx, reconcile.Request{NamespacedName: key})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(rec.Events).To(BeEmpty())
+	})
+
+	It("rate-limits pull requests per namespace and audits every decision", func() {
+		createNamespace("oom-ratelimit", true)
+		secret := &corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{Namespace: operatorNamespace, Name: "neuroops-github"},
+			Data:       map[string][]byte{"token": []byte("ghp_test")},
+		}
+		ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: operatorNamespace}}
+		Expect(client.IgnoreAlreadyExists(k8sClient.Create(ctx, ns))).To(Succeed())
+		Expect(k8sClient.Create(ctx, secret)).To(Succeed())
+		DeferCleanup(func() { Expect(k8sClient.Delete(ctx, secret)).To(Succeed()) })
+
+		spec := *prSpec.DeepCopy()
+		spec.Guardrails = &remediationv1alpha1.GuardrailsSpec{MaxPullRequestsPerHour: new(int32(1))}
+		policy := createPolicyWith("pr-policy-ratelimit", spec)
+		key := createOOMKilledPod("oom-ratelimit", valuesAnnotation)
+
+		watcher, rec := newWatcher()
+		opener := &fakeOpener{url: "https://github.com/acme/infra/pull/8"}
+		var auditLog bytes.Buffer
+		watcher.Opener, watcher.SecretReader, watcher.Namespace = opener, k8sClient, operatorNamespace
+		watcher.Audit = audit.New(&auditLog)
+
+		_, err := watcher.Reconcile(ctx, reconcile.Request{NamespacedName: key})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(rec.Events).To(Receive(ContainSubstring(ReasonPullRequestOpened)))
+
+		By("seeing a new incident in the same namespace within the hour")
+		watcher.seen = nil
+		_, err = watcher.Reconcile(ctx, reconcile.Request{NamespacedName: key})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(rec.Events).To(Receive(And(
+			ContainSubstring("Warning "+ReasonRemediationRefused),
+			ContainSubstring("already 1 pull requests in namespace oom-ratelimit"),
+		)))
+		Expect(opener.requests).To(HaveLen(1))
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(policy), policy)).To(Succeed())
+		Expect(policy.Status.LastRemediation.Result).To(Equal("rate-limited"))
+
+		By("reading the audit log")
+		lines := bytes.Split(bytes.TrimSpace(auditLog.Bytes()), []byte("\n"))
+		Expect(lines).To(HaveLen(2))
+		Expect(string(lines[0])).To(And(ContainSubstring(`"result":"pr-opened"`), ContainSubstring(`"to":"384Mi"`)))
+		Expect(string(lines[1])).To(ContainSubstring(`"result":"rate-limited"`))
 	})
 
 	It("ignores namespaces that no policy selects", func() {

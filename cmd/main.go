@@ -37,12 +37,14 @@ import (
 
 	remediationv1alpha1 "github.com/SamyBaouche/neuroops/api/v1alpha1"
 	"github.com/SamyBaouche/neuroops/internal/controller"
+	"github.com/SamyBaouche/neuroops/pkg/audit"
 	"github.com/SamyBaouche/neuroops/pkg/gitops"
 	"github.com/SamyBaouche/neuroops/pkg/notify"
 	"github.com/SamyBaouche/neuroops/pkg/remediator"
 	"github.com/SamyBaouche/neuroops/pkg/remediators/crashloop"
 	"github.com/SamyBaouche/neuroops/pkg/remediators/imagepull"
 	"github.com/SamyBaouche/neuroops/pkg/remediators/oomkill"
+	"github.com/SamyBaouche/neuroops/pkg/remediators/rollout"
 	// +kubebuilder:scaffold:imports
 )
 
@@ -196,7 +198,12 @@ func main() {
 		os.Exit(1)
 	}
 	registry := remediator.NewRegistry()
-	registry.MustRegister(oomkill.New(), crashloop.New(mgr.GetClient()), imagepull.New(mgr.GetClient()))
+	registry.MustRegister(
+		oomkill.New(),
+		crashloop.New(mgr.GetClient()),
+		imagepull.New(mgr.GetClient()),
+		rollout.New(mgr.GetClient()),
+	)
 
 	podWatcher := &controller.PodWatcher{
 		Client:   mgr.GetClient(),
@@ -213,6 +220,8 @@ func main() {
 	if podWatcher.Namespace == "" {
 		podWatcher.Namespace = "neuroops-system"
 	}
+	// Audit log: one JSON line per decision on stdout, next to the operator logs.
+	podWatcher.Audit = audit.New(os.Stdout)
 	// Slack is optional: set SLACK_WEBHOOK_URL (from a Secret) to enable it.
 	if slack := notify.NewSlack(os.Getenv("SLACK_WEBHOOK_URL")); slack != nil {
 		podWatcher.Notifier = slack

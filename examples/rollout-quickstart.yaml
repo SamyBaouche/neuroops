@@ -1,0 +1,50 @@
+# See NeuroOps revert a rollout that got stuck (kind is fine).
+#
+#   kubectl apply -f config/samples/remediation_v1alpha1_remediationpolicy.yaml
+#   kubectl apply -f examples/rollout-quickstart.yaml
+#   kubectl rollout status deploy/web -n rollout-demo
+#
+# Now ship a change no node can schedule: 64Gi of memory. The old pod keeps
+# serving, the new one stays Pending, and after progressDeadlineSeconds (30s)
+# Kubernetes marks the rollout ProgressDeadlineExceeded.
+#
+#   kubectl set resources deploy/web -n rollout-demo --requests=memory=64Gi --limits=memory=64Gi
+#   kubectl get events -n rollout-demo --field-selector reason=NeuroOpsRemediationPlanned -w
+#
+# NeuroOps proposes going back to the memory values of the previous revision.
+# Clean up with: kubectl rollout undo deploy/web -n rollout-demo
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: rollout-demo
+  labels:
+    neuroops.io/enabled: "true"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: rollout-demo
+spec:
+  replicas: 1
+  progressDeadlineSeconds: 30
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: nginx:1.27-alpine
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+          resources:
+            requests:
+              memory: 32Mi
+            limits:
+              memory: 64Mi

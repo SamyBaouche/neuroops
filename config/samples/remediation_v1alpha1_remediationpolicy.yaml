@@ -7,6 +7,7 @@ metadata:
   name: default
 spec:
   # dry-run: report only | pr: open a pull request | auto: patch the cluster
+  # (auto needs guardrails.allowAuto: true)
   mode: dry-run
   namespaceSelector:
     matchLabels:
@@ -20,6 +21,16 @@ spec:
       enabled: true
     imagePull:
       enabled: true
+    rollout:
+      enabled: true
+  # Hard limits for every remediator. kube-* and the operator namespace are
+  # always excluded; a plan above a cap is refused and audited.
+  guardrails:
+    excludedNamespaces: []
+    maxPullRequestsPerHour: 3
+    maxMemory: 4Gi
+    maxReplicas: 10
+    allowAuto: false
   # Needed only in pr mode:
   # gitops:
   #   repository: SamyBaouche/neuroops
