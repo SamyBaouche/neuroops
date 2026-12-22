@@ -37,6 +37,9 @@ import (
 
 	remediationv1alpha1 "github.com/SamyBaouche/neuroops/api/v1alpha1"
 	"github.com/SamyBaouche/neuroops/internal/controller"
+	"github.com/SamyBaouche/neuroops/pkg/notify"
+	"github.com/SamyBaouche/neuroops/pkg/remediator"
+	"github.com/SamyBaouche/neuroops/pkg/remediators/oomkill"
 	// +kubebuilder:scaffold:imports
 )
 
@@ -189,10 +192,20 @@ func main() {
 		setupLog.Error(err, "Failed to create controller", "controller", "remediationpolicy")
 		os.Exit(1)
 	}
-	if err := (&controller.PodWatcher{
-		Client: mgr.GetClient(),
-		Scheme: mgr.GetScheme(),
-	}).SetupWithManager(mgr); err != nil {
+	registry := remediator.NewRegistry()
+	registry.MustRegister(oomkill.New())
+
+	podWatcher := &controller.PodWatcher{
+		Client:   mgr.GetClient(),
+		Scheme:   mgr.GetScheme(),
+		Registry: registry,
+		Recorder: mgr.GetEventRecorderFor("neuroops"),
+	}
+	// Slack is optional: set SLACK_WEBHOOK_URL (from a Secret) to enable it.
+	if slack := notify.NewSlack(os.Getenv("SLACK_WEBHOOK_URL")); slack != nil {
+		podWatcher.Notifier = slack
+	}
+	if err := podWatcher.SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "PodWatcher")
 		os.Exit(1)
 	}
