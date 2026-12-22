@@ -6,6 +6,8 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/prometheus/client_golang/prometheus"
+	dto "github.com/prometheus/client_model/go"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
@@ -37,6 +39,13 @@ func (f *fakeOpener) Open(_ context.Context, req gitops.Request) (gitops.Result,
 
 // These tests drive the PodWatcher against envtest: a real API server with
 // no kubelet, so the OOMKilled status is written by the test.
+// counterValue reads a Prometheus counter's current value.
+func counterValue(c prometheus.Counter) float64 {
+	var m dto.Metric
+	Expect(c.Write(&m)).To(Succeed())
+	return m.GetCounter().GetValue()
+}
+
 // diagnosisOnly is a remediator whose plans are always diagnoses, to test how
 // the controller reports ReportOnly plans.
 type diagnosisOnly struct{}
@@ -153,6 +162,9 @@ var _ = Describe("PodWatcher in dry-run mode", func() {
 		policy := createPolicy("dry-run-policy")
 		key := createOOMKilledPod("oom-enabled", nil)
 		watcher, rec := newWatcher()
+		watcher.Incidents = NewIncidentTracker()
+		findingsBefore := counterValue(findingsTotal.WithLabelValues("oomkill"))
+		reportedBefore := counterValue(remediationsTotal.WithLabelValues("oomkill", "dry-run", "reported"))
 
 		_, err := watcher.Reconcile(ctx, reconcile.Request{NamespacedName: key})
 		Expect(err).NotTo(HaveOccurred())
@@ -167,6 +179,14 @@ var _ = Describe("PodWatcher in dry-run mode", func() {
 		_, err = watcher.Reconcile(ctx, reconcile.Request{NamespacedName: key})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(rec.Events).To(BeEmpty(), "the same incident must not be reported twice")
+
+		By("checking the metrics and the open incident")
+		Expect(counterValue(findingsTotal.WithLabelValues("oomkill")) - findingsBefore).To(Equal(1.0))
+		Expect(counterValue(remediationsTotal.WithLabelValues("oomkill", "dry-run", "reported")) -
+			reportedBefore).To(Equal(1.0))
+		_, rem, open := watcher.Incidents.Close("oom-enabled/Deployment/api")
+		Expect(open).To(BeTrue())
+		Expect(rem).To(Equal("oomkill"))
 
 		By("checking the policy status")
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(policy), policy)).To(Succeed())

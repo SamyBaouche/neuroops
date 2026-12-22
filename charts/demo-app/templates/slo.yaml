@@ -1,0 +1,20 @@
+{{- if and .Values.slo.managedByOperator (.Capabilities.APIVersions.Has "remediation.neuroops.io/v1alpha1/ServiceLevelObjective") }}
+{{- $ns := .Release.Namespace }}
+{{- $sli := printf "namespace=%q,route=~\"/|/load\"" $ns }}
+apiVersion: remediation.neuroops.io/v1alpha1
+kind: ServiceLevelObjective
+metadata:
+  name: {{ include "neuroops.name" . }}-availability
+  labels:
+    {{- include "neuroops.labels" . | nindent 4 }}
+spec:
+  service: {{ include "neuroops.name" . }}
+  objective: {{ printf "%.2f" (mulf 100.0 .Values.slo.availabilityTarget) | quote }}
+  window: 30d
+  errorQuery: {{ printf "neuroops_http_requests_total{%s,code=~\"5..\"}" $sli | quote }}
+  totalQuery: {{ printf "neuroops_http_requests_total{%s}" $sli | quote }}
+  {{- with .Values.prometheusRule.labels }}
+  ruleLabels:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+{{- end }}

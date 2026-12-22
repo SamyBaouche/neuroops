@@ -74,6 +74,9 @@ type PodWatcher struct {
 	Namespace string
 	// Audit records every decision as a JSON line. Nil disables it.
 	Audit *audit.Logger
+	// Incidents is shared with the RecoveryWatcher to measure MTTR. Nil
+	// disables MTTR.
+	Incidents *IncidentTracker
 
 	seen  *dedupe
 	prMax *rateLimiter
@@ -126,6 +129,8 @@ func (r *PodWatcher) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		if !r.dedupe().firstSeen(key) {
 			continue
 		}
+		findingsTotal.WithLabelValues(rem.Name()).Inc()
+		r.Incidents.Open(finding.Workload.String(), rem.Name(), detectedAt(finding))
 
 		plan, err := rem.Plan(ctx, finding, &policy.Spec)
 		if err != nil {
@@ -182,8 +187,13 @@ func (r *PodWatcher) report(
 		out = outcome{reason: ReasonRemediationPlanned, result: "reported", message: plan.Summary}
 	}
 
+	remediationsTotal.WithLabelValues(f.Remediator, string(mode), out.result).Inc()
+	if out.result == resultPROpened {
+		detectToPRSeconds.WithLabelValues(f.Remediator).Observe(time.Since(detectedAt(f)).Seconds())
+	}
+
 	eventType := corev1.EventTypeWarning
-	if out.result == "pr-opened" {
+	if out.result == resultPROpened {
 		eventType = corev1.EventTypeNormal
 	}
 	r.Recorder.Eventf(target, eventType, out.reason, "[%s] %s (policy %s, mode %s)",
@@ -284,7 +294,7 @@ func (r *PodWatcher) openPullRequest(
 	if res.AlreadyOpen {
 		msg = "Pull request already open: " + res.URL
 	}
-	return outcome{reason: ReasonPullRequestOpened, result: "pr-opened", message: msg, url: res.URL}
+	return outcome{reason: ReasonPullRequestOpened, result: resultPROpened, message: msg, url: res.URL}
 }
 
 func (r *PodWatcher) githubToken(ctx context.Context, ref remediationv1alpha1.SecretKeyRef) (string, error) {
@@ -433,6 +443,14 @@ func selects(sel *metav1.LabelSelector, nsLabels map[string]string) (bool, error
 	return s.Matches(labels.Set(nsLabels)), nil
 }
 
+// detectedAt is when the remediator saw the failure, or now if it did not say.
+func detectedAt(f *remediator.Finding) time.Time {
+	if f.DetectedAt.IsZero() {
+		return time.Now()
+	}
+	return f.DetectedAt
+}
+
 func (r *PodWatcher) rateLimiter() *rateLimiter {
 	if r.prMax == nil {
 		r.prMax = newRateLimiter(time.Hour)
@@ -486,3 +504,6 @@ func (r *PodWatcher) podsOfStuckDeployment(ctx context.Context, obj client.Objec
 	}
 	return reqs
 }
+
+// resultPROpened is the outcome when a pull request is open for the fix.
+const resultPROpened = "pr-opened"

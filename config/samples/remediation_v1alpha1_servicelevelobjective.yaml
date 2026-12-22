@@ -1,0 +1,22 @@
+# 99.5% of the demo API's requests must not return 5xx, over 30 days.
+# NeuroOps generates a PrometheusRule with recording rules and two alerts:
+# SLOErrorBudgetBurnFast (critical, page) and SLOErrorBudgetBurnSlow (warning).
+apiVersion: remediation.neuroops.io/v1alpha1
+kind: ServiceLevelObjective
+metadata:
+  labels:
+    app.kubernetes.io/name: neuroops
+    app.kubernetes.io/managed-by: kustomize
+  name: demo-api-availability
+  namespace: neuroops
+spec:
+  service: neuroops-api
+  objective: "99.5"
+  window: 30d
+  errorQuery: neuroops_http_requests_total{namespace="neuroops",route=~"/|/load",code=~"5.."}
+  totalQuery: neuroops_http_requests_total{namespace="neuroops",route=~"/|/load"}
+  alertLabels:
+    team: platform
+  # kube-prometheus-stack only selects rules with its release label.
+  ruleLabels:
+    release: neuroops-monitoring

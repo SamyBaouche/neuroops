@@ -17,4 +17,13 @@ resources:
   kind: RemediationPolicy
   path: github.com/SamyBaouche/neuroops/api/v1alpha1
   version: v1alpha1
+- api:
+    crdVersion: v1
+    namespaced: true
+  controller: true
+  domain: neuroops.io
+  group: remediation
+  kind: ServiceLevelObjective
+  path: github.com/SamyBaouche/neuroops/api/v1alpha1
+  version: v1alpha1
 version: "3"

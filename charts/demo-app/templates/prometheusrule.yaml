@@ -8,6 +8,9 @@
 {{- $fastBurn := printf "%.4f" (mulf 14.4 $budget) }}
 {{- $slowBurn := printf "%.4f" (mulf 6.0 $budget) }}
 {{- $sli := printf "namespace=%q,route=~\"/|/load\"" $ns }}
+{{- /* With the NeuroOps operator installed, the availability SLO and its
+       burn-rate alerts come from the ServiceLevelObjective in slo.yaml. */}}
+{{- $sloByOperator := and .Values.slo.managedByOperator (.Capabilities.APIVersions.Has "remediation.neuroops.io/v1alpha1/ServiceLevelObjective") }}
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -42,6 +45,7 @@ spec:
 
     - name: neuroops-alerts
       rules:
+        {{- if not $sloByOperator }}
         - alert: NeuroOpsErrorBudgetFastBurn
           expr: |
             neuroops:sli_error_ratio:rate1h > {{ $fastBurn }}
@@ -69,6 +73,7 @@ spec:
           annotations:
             summary: "NeuroOps is burning its {{ $target }}% availability error budget 6x too fast"
             description: {{ `"5xx ratio over the last 6 hours is {{ $value | humanizePercentage }}."` }}
+        {{- end }}
 
         - alert: NeuroOpsHighLatencyP99
           expr: neuroops:latency_p99:rate5m > {{ .Values.slo.latencyP99Seconds }}

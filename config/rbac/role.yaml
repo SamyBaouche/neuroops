@@ -31,6 +31,17 @@ rules:
   - list
   - watch
 - apiGroups:
+  - monitoring.coreos.com
+  resources:
+  - prometheusrules
+  verbs:
+  - create
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
   - remediation.neuroops.io
   resources:
   - remediationpolicies
@@ -52,10 +63,19 @@ rules:
   - remediation.neuroops.io
   resources:
   - remediationpolicies/status
+  - servicelevelobjectives/status
   verbs:
   - get
   - patch
   - update
+- apiGroups:
+  - remediation.neuroops.io
+  resources:
+  - servicelevelobjectives
+  verbs:
+  - get
+  - list
+  - watch
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role

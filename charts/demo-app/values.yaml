@@ -74,6 +74,9 @@ prometheusRule:
 slo:
   # 99.5% of user-facing requests (/ and /load) must not return 5xx.
   availabilityTarget: 0.995
+  # When the NeuroOps operator is installed, declare the SLO as a
+  # ServiceLevelObjective and let the operator generate the burn-rate alerts.
+  managedByOperator: true
   # p99 latency threshold for / in seconds.
   latencyP99Seconds: 0.2
 alerting:
