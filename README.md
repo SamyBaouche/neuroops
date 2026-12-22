@@ -100,6 +100,27 @@ The ECR repository already existed outside Terraform. I brought it into state wi
 
 Minikube pulls the private image with the `registry-creds` addon. The chart references the `awsecr-cred` imagePullSecret. The CI user is a dedicated IAM user with only `AmazonEC2ContainerRegistryPowerUser`.
 
+## Install the operator with Helm
+
+The operator chart lives in `charts/neuroops`: CRDs, least-privilege RBAC (read
+workloads, write only events, its own status and PrometheusRules), metrics,
+an optional ServiceMonitor and Grafana dashboard, and a default dry-run
+RemediationPolicy.
+
+```bash
+# on a local kind cluster, from a clone of this repo
+kind create cluster --name neuroops-dev
+make helm-kind KIND_DEV_CLUSTER=neuroops-dev
+
+kubectl label namespace default neuroops.io/enabled=true
+kubectl apply -f examples/oom-quickstart.yaml
+kubectl get events -A --field-selector reason=NeuroOpsRemediationPlanned -w
+```
+
+Values worth knowing: `policy.mode` (`dry-run` or `pr`), `policy.guardrails`,
+`slack.enabled`, `metrics.serviceMonitor.enabled`, `dashboard.enabled`, and
+`ai.enabled` (off by default).
+
 ## Run it locally
 
 Leave the `minikube service` terminal open. On a Mac with the Docker driver, that tunnel is what k6 connects to.

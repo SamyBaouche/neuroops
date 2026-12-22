@@ -1,0 +1,371 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.22.0
+  name: remediationpolicies.remediation.neuroops.io
+spec:
+  group: remediation.neuroops.io
+  names:
+    kind: RemediationPolicy
+    listKind: RemediationPolicyList
+    plural: remediationpolicies
+    shortNames:
+    - rp
+    singular: remediationpolicy
+  scope: Cluster
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.mode
+      name: Mode
+      type: string
+    - jsonPath: .status.lastRemediation.result
+      name: Last result
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          RemediationPolicy tells NeuroOps which failures to fix, in which namespaces,
+          within which limits, and whether to report, open a pull request or apply.
+          It is cluster-scoped because one policy can cover many namespaces.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: spec defines the desired state of RemediationPolicy
+            properties:
+              gitops:
+                description: gitops tells NeuroOps where to open pull requests. Required
+                  in pr mode.
+                properties:
+                  baseBranch:
+                    default: main
+                    description: baseBranch is the branch pull requests target.
+                    type: string
+                  repository:
+                    description: repository is the GitHub repository, as owner/name.
+                    pattern: ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$
+                    type: string
+                  tokenSecretRef:
+                    description: |-
+                      tokenSecretRef points to the Secret, in the operator namespace, that holds
+                      the GitHub token.
+                    properties:
+                      key:
+                        default: token
+                        description: key inside the Secret.
+                        type: string
+                      name:
+                        description: name of the Secret.
+                        minLength: 1
+                        type: string
+                    required:
+                    - name
+                    type: object
+                  valuesPath:
+                    description: |-
+                      valuesPath is the default Helm values file to patch, relative to the repo root.
+                      A workload can override it with the annotation neuroops.io/values-path.
+                    type: string
+                required:
+                - repository
+                - tokenSecretRef
+                type: object
+              guardrails:
+                default: {}
+                description: guardrails are hard limits that apply to every remediator.
+                properties:
+                  allowAuto:
+                    description: |-
+                      allowAuto must be true to use mode auto, so the cluster is never patched
+                      directly by accident.
+                    type: boolean
+                  excludedNamespaces:
+                    description: |-
+                      excludedNamespaces are never touched, even when namespaceSelector matches
+                      them. kube-* namespaces and the operator's own namespace are always excluded.
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: set
+                  maxMemory:
+                    anyOf:
+                    - type: integer
+                    - type: string
+                    default: 4Gi
+                    description: maxMemory caps any memory value a plan proposes (limits
+                      and requests).
+                    pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                    x-kubernetes-int-or-string: true
+                  maxPullRequestsPerHour:
+                    default: 3
+                    description: |-
+                      maxPullRequestsPerHour caps the pull requests opened per namespace in any
+                      rolling hour, so a flapping workload cannot flood the repository.
+                    format: int32
+                    maximum: 100
+                    minimum: 1
+                    type: integer
+                  maxReplicas:
+                    default: 10
+                    description: maxReplicas caps any replica count a plan proposes.
+                    format: int32
+                    minimum: 1
+                    type: integer
+                type: object
+              mode:
+                default: dry-run
+                description: |-
+                  mode is what happens with a planned fix: dry-run (report only), pr (open a
+                  pull request) or auto (patch the cluster directly).
+                enum:
+                - dry-run
+                - pr
+                - auto
+                type: string
+              namespaceSelector:
+                description: |-
+                  namespaceSelector selects the namespaces this policy applies to.
+                  Empty selects every namespace. kube-* namespaces are always excluded.
+                properties:
+                  matchExpressions:
+                    description: matchExpressions is a list of label selector requirements.
+                      The requirements are ANDed.
+                    items:
+                      description: |-
+                        A label selector requirement is a selector that contains values, a key, and an operator that
+                        relates the key and values.
+                      properties:
+                        key:
+                          description: key is the label key that the selector applies
+                            to.
+                          type: string
+                        operator:
+                          description: |-
+                            operator represents a key's relationship to a set of values.
+                            Valid operators are In, NotIn, Exists and DoesNotExist.
+                          type: string
+                        values:
+                          description: |-
+                            values is an array of string values. If the operator is In or NotIn,
+                            the values array must be non-empty. If the operator is Exists or DoesNotExist,
+                            the values array must be empty. This array is replaced during a strategic
+                            merge patch.
+                          items:
+                            type: string
+                          type: array
+                          x-kubernetes-list-type: atomic
+                      required:
+                      - key
+                      - operator
+                      type: object
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  matchLabels:
+                    additionalProperties:
+                      type: string
+                    description: |-
+                      matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
+                      map is equivalent to an element of matchExpressions, whose key field is "key", the
+                      operator is "In", and the values array contains only "value". The requirements are ANDed.
+                    type: object
+                type: object
+                x-kubernetes-map-type: atomic
+              remediators:
+                default: {}
+                description: remediators configures each remediator. Missing fields
+                  take their defaults.
+                properties:
+                  crashLoop:
+                    default: {}
+                    description: |-
+                      crashLoop rolls a crash-looping Deployment back to the image of its
+                      previous revision.
+                    properties:
+                      enabled:
+                        default: true
+                        description: enabled turns the remediator on or off.
+                        type: boolean
+                    type: object
+                  imagePull:
+                    default: {}
+                    description: imagePull diagnoses images that cannot be pulled
+                      (ImagePullBackOff).
+                    properties:
+                      enabled:
+                        default: true
+                        description: enabled turns the remediator on or off.
+                        type: boolean
+                    type: object
+                  oomKill:
+                    default: {}
+                    description: oomKill raises the memory limit of containers killed
+                      for running out of memory.
+                    properties:
+                      enabled:
+                        default: true
+                        description: enabled turns the remediator on or off.
+                        type: boolean
+                      increasePercent:
+                        default: 50
+                        description: increasePercent is how much the memory limit
+                          grows on each fix.
+                        format: int32
+                        maximum: 300
+                        minimum: 10
+                        type: integer
+                      maxMemory:
+                        anyOf:
+                        - type: integer
+                        - type: string
+                        default: 2Gi
+                        description: maxMemory is the hard cap. NeuroOps never proposes
+                          a limit above it.
+                        pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                        x-kubernetes-int-or-string: true
+                    type: object
+                  rollout:
+                    default: {}
+                    description: |-
+                      rollout reverts the last change of a Deployment whose rollout is stuck
+                      (ProgressDeadlineExceeded).
+                    properties:
+                      enabled:
+                        default: true
+                        description: enabled turns the remediator on or off.
+                        type: boolean
+                    type: object
+                type: object
+            type: object
+            x-kubernetes-validations:
+            - message: gitops is required when mode is pr
+              rule: '!has(self.mode) || self.mode != ''pr'' || has(self.gitops)'
+            - message: 'auto mode needs guardrails.allowAuto: true'
+              rule: '!has(self.mode) || self.mode != ''auto'' || (has(self.guardrails)
+                && has(self.guardrails.allowAuto) && self.guardrails.allowAuto)'
+          status:
+            description: status defines the observed state of RemediationPolicy
+            properties:
+              conditions:
+                description: conditions represent the current state of the policy.
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              lastRemediation:
+                description: lastRemediation is the most recent action taken under
+                  this policy.
+                properties:
+                  message:
+                    description: message is a short human-readable summary.
+                    type: string
+                  pullRequestURL:
+                    description: pullRequestURL is set when a pull request was opened.
+                    type: string
+                  remediator:
+                    description: remediator that produced the fix, e.g. oomkill.
+                    type: string
+                  result:
+                    description: 'result of the action: reported, pr-opened, applied,
+                      skipped or failed.'
+                    type: string
+                  time:
+                    description: time of the action.
+                    format: date-time
+                    type: string
+                  workload:
+                    description: workload that was fixed, as namespace/kind/name.
+                    type: string
+                required:
+                - remediator
+                - result
+                - time
+                - workload
+                type: object
+              observedGeneration:
+                description: observedGeneration is the spec generation the controller
+                  last processed.
+                format: int64
+                type: integer
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

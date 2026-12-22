@@ -1,0 +1,12 @@
+{{- if .Values.dashboard.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "neuroops.fullname" . }}-dashboard
+  labels:
+    {{- include "neuroops.labels" . | nindent 4 }}
+    {{- toYaml .Values.dashboard.labels | nindent 4 }}
+data:
+  neuroops-operator.json: |-
+    {{- .Files.Get "dashboards/neuroops-operator-dashboard.json" | nindent 4 }}
+{{- end }}
