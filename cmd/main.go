@@ -226,8 +226,27 @@ func main() {
 	if slack := notify.NewSlack(os.Getenv("SLACK_WEBHOOK_URL")); slack != nil {
 		podWatcher.Notifier = slack
 	}
+	// MTTR: the PodWatcher opens incidents, the RecoveryWatcher closes them.
+	incidents := controller.NewIncidentTracker()
+	podWatcher.Incidents = incidents
 	if err := podWatcher.SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "PodWatcher")
+		os.Exit(1)
+	}
+	if err := (&controller.RecoveryWatcher{
+		Client:    mgr.GetClient(),
+		Incidents: incidents,
+		//nolint:staticcheck // same recorder type as the PodWatcher, testable with record.FakeRecorder.
+		Recorder: mgr.GetEventRecorderFor("neuroops"),
+	}).SetupWithManager(mgr); err != nil {
+		setupLog.Error(err, "unable to create controller", "controller", "RecoveryWatcher")
+		os.Exit(1)
+	}
+	if err := (&controller.SLOReconciler{
+		Client: mgr.GetClient(),
+		Scheme: mgr.GetScheme(),
+	}).SetupWithManager(mgr); err != nil {
+		setupLog.Error(err, "unable to create controller", "controller", "ServiceLevelObjective")
 		os.Exit(1)
 	}
 	// +kubebuilder:scaffold:builder

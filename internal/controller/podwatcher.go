@@ -74,6 +74,9 @@ type PodWatcher struct {
 	Namespace string
 	// Audit records every decision as a JSON line. Nil disables it.
 	Audit *audit.Logger
+	// Incidents is shared with the RecoveryWatcher to measure MTTR. Nil
+	// disables MTTR.
+	Incidents *IncidentTracker
 
 	seen  *dedupe
 	prMax *rateLimiter
@@ -126,6 +129,8 @@ func (r *PodWatcher) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		if !r.dedupe().firstSeen(key) {
 			continue
 		}
+		findingsTotal.WithLabelValues(rem.Name()).Inc()
+		r.Incidents.Open(finding.Workload.String(), rem.Name(), detectedAt(finding))
 
 		plan, err := rem.Plan(ctx, finding, &policy.Spec)
 		if err != nil {
@@ -180,6 +185,11 @@ func (r *PodWatcher) report(
 			log.Info("mode not implemented yet, reporting as dry-run", "mode", mode, "policy", policy.Name)
 		}
 		out = outcome{reason: ReasonRemediationPlanned, result: "reported", message: plan.Summary}
+	}
+
+	remediationsTotal.WithLabelValues(f.Remediator, string(mode), out.result).Inc()
+	if out.result == "pr-opened" {
+		detectToPRSeconds.WithLabelValues(f.Remediator).Observe(time.Since(detectedAt(f)).Seconds())
 	}
 
 	eventType := corev1.EventTypeWarning
@@ -431,6 +441,14 @@ func selects(sel *metav1.LabelSelector, nsLabels map[string]string) (bool, error
 		return false, err
 	}
 	return s.Matches(labels.Set(nsLabels)), nil
+}
+
+// detectedAt is when the remediator saw the failure, or now if it did not say.
+func detectedAt(f *remediator.Finding) time.Time {
+	if f.DetectedAt.IsZero() {
+		return time.Now()
+	}
+	return f.DetectedAt
 }
 
 func (r *PodWatcher) rateLimiter() *rateLimiter {
