@@ -154,6 +154,17 @@ spec:
                 description: remediators configures each remediator. Missing fields
                   take their defaults.
                 properties:
+                  crashLoop:
+                    default: {}
+                    description: |-
+                      crashLoop rolls a crash-looping Deployment back to the image of its
+                      previous revision.
+                    properties:
+                      enabled:
+                        default: true
+                        description: enabled turns the remediator on or off.
+                        type: boolean
+                    type: object
                   oomKill:
                     default: {}
                     description: oomKill raises the memory limit of containers killed

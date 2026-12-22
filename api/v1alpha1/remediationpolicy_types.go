@@ -65,6 +65,20 @@ type RemediatorsSpec struct {
 	// +kubebuilder:default={}
 	// +optional
 	OOMKill *OOMKillSpec `json:"oomKill,omitempty"`
+
+	// crashLoop rolls a crash-looping Deployment back to the image of its
+	// previous revision.
+	// +kubebuilder:default={}
+	// +optional
+	CrashLoop *CrashLoopSpec `json:"crashLoop,omitempty"`
+}
+
+// CrashLoopSpec configures the CrashLoopBackOff remediator.
+type CrashLoopSpec struct {
+	// enabled turns the remediator on or off.
+	// +kubebuilder:default=true
+	// +optional
+	Enabled *bool `json:"enabled,omitempty"`
 }
 
 // OOMKillSpec configures the OOMKilled remediator.

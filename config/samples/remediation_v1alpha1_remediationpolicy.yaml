@@ -16,6 +16,8 @@ spec:
       enabled: true
       increasePercent: 50
       maxMemory: 2Gi
+    crashLoop:
+      enabled: true
   # Needed only in pr mode:
   # gitops:
   #   repository: SamyBaouche/neuroops
