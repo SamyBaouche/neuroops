@@ -115,12 +115,13 @@ func (g *GitHub) Open(ctx context.Context, req Request) (Result, error) {
 	// 4. Branch (a leftover branch from a closed PR is reused).
 	err = g.do(ctx, req.Token, http.MethodPost, repo+"/git/refs",
 		map[string]string{"ref": "refs/heads/" + req.Branch, "sha": ref.Object.SHA}, nil)
-	var apiErr *APIError
-	if err != nil && !(errors.As(err, &apiErr) && apiErr.Status == http.StatusUnprocessableEntity) {
-		return Result{}, fmt.Errorf("create branch %s: %w", req.Branch, err)
-	}
 	if err != nil {
-		// The branch exists: commit on top of the version of the file it holds.
+		// 422 means the branch already exists; anything else is a real error.
+		var apiErr *APIError
+		if !errors.As(err, &apiErr) || apiErr.Status != http.StatusUnprocessableEntity {
+			return Result{}, fmt.Errorf("create branch %s: %w", req.Branch, err)
+		}
+		// Commit on top of the version of the file the branch holds.
 		var current struct {
 			SHA string `json:"sha"`
 		}
