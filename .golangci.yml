@@ -52,6 +52,11 @@ linters:
           - dupl
           - lll
         path: internal/*
+      # Table-driven tests repeat literals on purpose.
+      - linters:
+          - dupl
+          - goconst
+        path: _test\.go
     paths:
       - third_party$
       - builtin$

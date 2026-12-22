@@ -1,0 +1,56 @@
+name: Operator CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to the same PR cancels the run that is still going.
+concurrency:
+  group: operator-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Cache tool binaries
+        uses: actions/cache@v4
+        with:
+          path: bin
+          key: bin-lint-${{ runner.os }}-${{ hashFiles('Makefile', '.custom-gcl.yml') }}
+      - name: golangci-lint
+        run: make lint
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Cache tool binaries
+        uses: actions/cache@v4
+        with:
+          path: bin
+          key: bin-test-${{ runner.os }}-${{ hashFiles('Makefile') }}
+      - name: Unit and envtest tests (race detector)
+        run: make test
+        env:
+          GOFLAGS: -race
+      - name: Generated files are up to date
+        run: |
+          if ! git diff --exit-code -- api config; then
+            echo "::error::Generated files changed. Run 'make manifests generate' and commit the result."
+            exit 1
+          fi
+      - name: Coverage
+        run: go tool cover -func=cover.out | tail -n 1

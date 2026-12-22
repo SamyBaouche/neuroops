@@ -9,7 +9,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/tools/record"
-	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
@@ -68,7 +67,7 @@ var _ = Describe("PodWatcher in dry-run mode", func() {
 				Labels:    podLabels,
 				OwnerReferences: []metav1.OwnerReference{{
 					APIVersion: "apps/v1", Kind: "ReplicaSet", Name: "api-" + hash,
-					UID: "00000000-0000-0000-0000-000000000001", Controller: ptr.To(true),
+					UID: "00000000-0000-0000-0000-000000000001", Controller: new(true),
 				}},
 			},
 			Spec: corev1.PodSpec{Containers: []corev1.Container{container}},

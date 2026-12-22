@@ -199,6 +199,7 @@ func main() {
 		Client:   mgr.GetClient(),
 		Scheme:   mgr.GetScheme(),
 		Registry: registry,
+		//nolint:staticcheck // record.EventRecorder keeps PodWatcher testable with record.FakeRecorder.
 		Recorder: mgr.GetEventRecorderFor("neuroops"),
 	}
 	// Slack is optional: set SLACK_WEBHOOK_URL (from a Secret) to enable it.

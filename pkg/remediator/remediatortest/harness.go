@@ -4,6 +4,7 @@ package remediatortest
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -78,21 +79,9 @@ func Run(t *testing.T, r remediator.Remediator, cases []Case) {
 			if p.Summary == "" {
 				t.Errorf("plan has no Summary")
 			}
-			if tc.WantChanges != nil && !equalChanges(p.Changes, tc.WantChanges) {
+			if tc.WantChanges != nil && !slices.Equal(p.Changes, tc.WantChanges) {
 				t.Errorf("Plan.Changes = %+v, want %+v", p.Changes, tc.WantChanges)
 			}
 		})
 	}
-}
-
-func equalChanges(a, b []remediator.Change) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
 }

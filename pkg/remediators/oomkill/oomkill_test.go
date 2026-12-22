@@ -8,7 +8,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/utils/ptr"
 
 	remediationv1alpha1 "github.com/SamyBaouche/neuroops/api/v1alpha1"
 	"github.com/SamyBaouche/neuroops/pkg/remediator"
@@ -118,7 +117,7 @@ func TestOOMKill(t *testing.T) {
 		{
 			Name:        "custom increase of 100%",
 			Object:      oomPod("256Mi"),
-			Policy:      policy(nil, ptr.To(int32(100)), ""),
+			Policy:      policy(nil, new(int32(100)), ""),
 			WantFinding: true,
 			WantChanges: change("256Mi", "512Mi"),
 		},
@@ -156,7 +155,7 @@ func TestOOMKill(t *testing.T) {
 		{
 			Name:        "refused when disabled by the policy",
 			Object:      oomPod("256Mi"),
-			Policy:      policy(ptr.To(false), nil, ""),
+			Policy:      policy(new(false), nil, ""),
 			WantFinding: true,
 			WantRefused: true,
 		},

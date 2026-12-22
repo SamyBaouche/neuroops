@@ -6,7 +6,6 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/utils/ptr"
 
 	remediationv1alpha1 "github.com/SamyBaouche/neuroops/api/v1alpha1"
 )
@@ -57,7 +56,7 @@ var _ = Describe("RemediationPolicy validation", func() {
 	It("rejects an increasePercent out of range", func() {
 		p := newPolicy("bad-percent", remediationv1alpha1.RemediationPolicySpec{
 			Remediators: &remediationv1alpha1.RemediatorsSpec{
-				OOMKill: &remediationv1alpha1.OOMKillSpec{IncreasePercent: ptr.To(int32(500))},
+				OOMKill: &remediationv1alpha1.OOMKillSpec{IncreasePercent: new(int32(500))},
 			},
 		})
 		Expect(apierrors.IsInvalid(createAndCleanup(p))).To(BeTrue())
