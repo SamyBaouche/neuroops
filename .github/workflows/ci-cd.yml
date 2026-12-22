@@ -6,10 +6,20 @@ on:
     branches: [main]
 env:
   AWS_REGION: us-east-1
-  ECR_REPOSITORY: kubepulse-aws
+  ECR_REPOSITORY: neuroops
+# Only what the jobs need. id-token lets build-test-push get a short-lived AWS
+# role through GitHub OIDC: no AWS access keys are stored in GitHub.
+permissions:
+  contents: read
 jobs:
   build-test-push:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      # Images are pushed from main only; pull requests just build.
+      PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -19,23 +29,27 @@ jobs:
       - name: Test Go API
         working-directory: examples/demo-app
         run: go test -race ./...
-      - uses: aws-actions/configure-aws-credentials@v4
+      - name: AWS credentials (OIDC, role trusted for main only)
+        if: env.PUSH == 'true'
+        uses: aws-actions/configure-aws-credentials@v4
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          role-session-name: neuroops-ci-${{ github.run_id }}
           aws-region: ${{ env.AWS_REGION }}
       - name: Login to AWS ECR
+        if: env.PUSH == 'true'
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
-      - name: Build and push multi-arch image
+      - name: Build multi-arch image (push on main)
         env:
-          REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          REGISTRY: ${{ steps.login-ecr.outputs.registry || 'local' }}
         run: |
           docker buildx build examples/demo-app --platform linux/amd64,linux/arm64 \
             -t $REGISTRY/$ECR_REPOSITORY:${{ github.sha }} \
-            -t $REGISTRY/$ECR_REPOSITORY:latest --push
+            -t $REGISTRY/$ECR_REPOSITORY:latest \
+            $( [ "$PUSH" = "true" ] && echo --push )
   gitops-update:
     needs: build-test-push
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

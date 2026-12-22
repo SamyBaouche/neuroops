@@ -128,6 +128,54 @@ helm-kind: ## Build the image, load it into kind and install the chart (cluster:
 	$(HELM) upgrade --install neuroops $(CHART) -n neuroops-system --create-namespace \
 		--set image.repository=neuroops --set image.tag=dev --set image.pullPolicy=Never --wait
 
+##@ AWS (Terraform)
+
+AWS_REGION ?= us-east-1
+TF ?= terraform
+# Evaluated only when a target uses them, so other targets never call AWS.
+AWS_ACCOUNT = $(shell aws sts get-caller-identity --query Account --output text)
+TF_STATE_BUCKET = neuroops-tfstate-$(AWS_ACCOUNT)
+DEMO_CLUSTER ?= neuroops-demo
+
+.PHONY: tf-bootstrap
+tf-bootstrap: ## Create the S3 bucket for Terraform state (once).
+	$(TF) -chdir=terraform/bootstrap init
+	$(TF) -chdir=terraform/bootstrap apply
+
+.PHONY: tf-global
+tf-global: ## Budget alerts, ECR and GitHub OIDC roles (BUDGET_EMAIL=you@example.com).
+	@test -n "$(BUDGET_EMAIL)" || { echo "Set BUDGET_EMAIL=you@example.com"; exit 1; }
+	$(TF) -chdir=terraform/envs/global init -backend-config=bucket=$(TF_STATE_BUCKET)
+	$(TF) -chdir=terraform/envs/global apply -var budget_email=$(BUDGET_EMAIL)
+
+.PHONY: up
+up: ## Create the demo VPC + EKS cluster (about 0.14 USD/h), then write the kubeconfig.
+	$(TF) -chdir=terraform/envs/demo init -backend-config=bucket=$(TF_STATE_BUCKET)
+	@MYIP=$$(curl -fsS https://checkip.amazonaws.com) && echo "API access limited to $$MYIP/32" && \
+		start=$$(date +%s) && \
+		$(TF) -chdir=terraform/envs/demo apply -auto-approve -var 'admin_cidrs=["'$$MYIP'/32"]' && \
+		echo "make up took $$(( $$(date +%s) - start ))s"
+	$(MAKE) kubeconfig
+	kubectl get nodes -o wide
+
+.PHONY: down
+down: ## Destroy the demo cluster: nothing billable left.
+	$(TF) -chdir=terraform/envs/demo init -backend-config=bucket=$(TF_STATE_BUCKET)
+	@start=$$(date +%s) && \
+		$(TF) -chdir=terraform/envs/demo destroy -auto-approve -var 'admin_cidrs=["0.0.0.0/32"]' && \
+		echo "make down took $$(( $$(date +%s) - start ))s"
+
+.PHONY: kubeconfig
+kubeconfig: ## Point kubectl at the demo EKS cluster.
+	aws eks update-kubeconfig --name $(DEMO_CLUSTER) --region $(AWS_REGION) --alias $(DEMO_CLUSTER)
+
+.PHONY: tf-fmt
+tf-fmt: ## Format and validate all Terraform code (no AWS access needed).
+	$(TF) fmt -recursive terraform
+	@for d in terraform/bootstrap terraform/envs/global terraform/envs/demo; do \
+		$(TF) -chdir=$$d init -backend=false -input=false >/dev/null && $(TF) -chdir=$$d validate || exit 1; \
+	done
+
 ##@ Build
 
 .PHONY: build

@@ -1,0 +1,55 @@
+# The ephemeral demo cluster: about 0.14 USD/hour while it runs, 0 USD once
+# destroyed. Create it with make up, destroy it with make down.
+
+terraform {
+  required_version = ">= 1.10"
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 6.0"
+    }
+  }
+  backend "s3" {
+    key          = "demo/terraform.tfstate"
+    region       = "us-east-1"
+    encrypt      = true
+    use_lockfile = true
+  }
+}
+
+provider "aws" {
+  region = var.aws_region
+  default_tags {
+    tags = {
+      Project     = "neuroops"
+      ManagedBy   = "terraform"
+      Environment = "demo"
+      # The nightly reaper (v0.9) destroys anything still tagged ephemeral.
+      Lifecycle = "ephemeral"
+    }
+  }
+}
+
+locals {
+  name = "neuroops-demo"
+}
+
+module "network" {
+  source       = "../../modules/network"
+  name         = local.name
+  cluster_name = local.name
+}
+
+module "eks" {
+  source             = "../../modules/eks"
+  name               = local.name
+  kubernetes_version = var.kubernetes_version
+  subnet_ids         = module.network.public_subnet_ids
+  admin_cidrs        = var.admin_cidrs
+}
+
+module "addons" {
+  source        = "../../modules/addons"
+  cluster_name  = module.eks.cluster_name
+  node_group_id = module.eks.node_group_id
+}
