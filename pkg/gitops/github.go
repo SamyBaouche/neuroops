@@ -1,0 +1,200 @@
+package gitops
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+)
+
+// Edit sets one dotted key in a YAML file.
+type Edit struct {
+	Key   string // e.g. resources.limits.memory
+	Value string
+}
+
+// Request is everything needed to open one pull request.
+type Request struct {
+	Repository string // owner/name
+	BaseBranch string
+	Branch     string // head branch, deterministic per incident
+	Path       string // file to edit, relative to the repo root
+	Edits      []Edit
+	Title      string
+	Body       string
+	Token      string
+}
+
+// Result describes the pull request.
+type Result struct {
+	URL string
+	// AlreadyOpen is true when an open pull request for the same branch
+	// existed, so nothing new was pushed.
+	AlreadyOpen bool
+}
+
+// Opener opens pull requests.
+type Opener interface {
+	Open(ctx context.Context, req Request) (Result, error)
+}
+
+// GitHub opens pull requests through the GitHub REST API. It only needs a
+// token with contents and pull-requests write on one repository.
+type GitHub struct {
+	// BaseURL is https://api.github.com unless set (tests, GitHub Enterprise).
+	BaseURL string
+	Client  *http.Client
+}
+
+// NewGitHub returns a GitHub opener for api.github.com.
+func NewGitHub() *GitHub {
+	return &GitHub{BaseURL: "https://api.github.com", Client: &http.Client{Timeout: 15 * time.Second}}
+}
+
+var _ Opener = (*GitHub)(nil)
+
+// Open creates the branch, commits the edited file and opens the pull
+// request. If an open pull request already exists for the branch, it returns
+// it without changing anything.
+func (g *GitHub) Open(ctx context.Context, req Request) (Result, error) {
+	owner, _, ok := strings.Cut(req.Repository, "/")
+	if !ok {
+		return Result{}, fmt.Errorf("repository %q is not owner/name", req.Repository)
+	}
+	repo := "/repos/" + req.Repository
+
+	// 1. Already open?
+	var open []struct {
+		HTMLURL string `json:"html_url"`
+	}
+	q := url.Values{"state": {"open"}, "head": {owner + ":" + req.Branch}}
+	if err := g.do(ctx, req.Token, http.MethodGet, repo+"/pulls?"+q.Encode(), nil, &open); err != nil {
+		return Result{}, fmt.Errorf("list pull requests: %w", err)
+	}
+	if len(open) > 0 {
+		return Result{URL: open[0].HTMLURL, AlreadyOpen: true}, nil
+	}
+
+	// 2. Base branch head.
+	var ref struct {
+		Object struct {
+			SHA string `json:"sha"`
+		} `json:"object"`
+	}
+	if err := g.do(ctx, req.Token, http.MethodGet, repo+"/git/ref/heads/"+req.BaseBranch, nil, &ref); err != nil {
+		return Result{}, fmt.Errorf("read base branch %s: %w", req.BaseBranch, err)
+	}
+
+	// 3. Current file on the base branch.
+	var file struct {
+		SHA     string `json:"sha"`
+		Content string `json:"content"`
+	}
+	contentsPath := repo + "/contents/" + req.Path
+	baseFile := contentsPath + "?ref=" + url.QueryEscape(req.BaseBranch)
+	if err := g.do(ctx, req.Token, http.MethodGet, baseFile, nil, &file); err != nil {
+		return Result{}, fmt.Errorf("read %s: %w", req.Path, err)
+	}
+	src, err := base64.StdEncoding.DecodeString(strings.ReplaceAll(file.Content, "\n", ""))
+	if err != nil {
+		return Result{}, fmt.Errorf("decode %s: %w", req.Path, err)
+	}
+	for _, e := range req.Edits {
+		if src, _, err = SetValue(src, e.Key, e.Value); err != nil {
+			return Result{}, fmt.Errorf("edit %s in %s: %w", e.Key, req.Path, err)
+		}
+	}
+
+	// 4. Branch (a leftover branch from a closed PR is reused).
+	err = g.do(ctx, req.Token, http.MethodPost, repo+"/git/refs",
+		map[string]string{"ref": "refs/heads/" + req.Branch, "sha": ref.Object.SHA}, nil)
+	if err != nil {
+		// 422 means the branch already exists; anything else is a real error.
+		var apiErr *APIError
+		if !errors.As(err, &apiErr) || apiErr.Status != http.StatusUnprocessableEntity {
+			return Result{}, fmt.Errorf("create branch %s: %w", req.Branch, err)
+		}
+		// Commit on top of the version of the file the branch holds.
+		var current struct {
+			SHA string `json:"sha"`
+		}
+		branchFile := contentsPath + "?ref=" + url.QueryEscape(req.Branch)
+		if err := g.do(ctx, req.Token, http.MethodGet, branchFile, nil, &current); err != nil {
+			return Result{}, fmt.Errorf("read %s on %s: %w", req.Path, req.Branch, err)
+		}
+		file.SHA = current.SHA
+	}
+
+	// 5. Commit.
+	commit := map[string]string{
+		"message": req.Title,
+		"content": base64.StdEncoding.EncodeToString(src),
+		"sha":     file.SHA,
+		"branch":  req.Branch,
+	}
+	if err := g.do(ctx, req.Token, http.MethodPut, contentsPath, commit, nil); err != nil {
+		return Result{}, fmt.Errorf("commit %s: %w", req.Path, err)
+	}
+
+	// 6. Pull request.
+	var pr struct {
+		HTMLURL string `json:"html_url"`
+	}
+	body := map[string]string{"title": req.Title, "head": req.Branch, "base": req.BaseBranch, "body": req.Body}
+	if err := g.do(ctx, req.Token, http.MethodPost, repo+"/pulls", body, &pr); err != nil {
+		return Result{}, fmt.Errorf("open pull request: %w", err)
+	}
+	return Result{URL: pr.HTMLURL}, nil
+}
+
+// APIError is a non-2xx answer from GitHub.
+type APIError struct {
+	Status  int
+	Message string
+}
+
+func (e *APIError) Error() string { return fmt.Sprintf("github: %d %s", e.Status, e.Message) }
+
+func (g *GitHub) do(ctx context.Context, token, method, path string, in, out any) error {
+	var body io.Reader
+	if in != nil {
+		b, err := json.Marshal(in)
+		if err != nil {
+			return err
+		}
+		body = bytes.NewReader(b)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(g.BaseURL, "/")+path, body)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
+	req.Header.Set("Authorization", "Bearer "+token)
+	if in != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	resp, err := g.Client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode >= 300 {
+		var e struct {
+			Message string `json:"message"`
+		}
+		_ = json.NewDecoder(resp.Body).Decode(&e)
+		return &APIError{Status: resp.StatusCode, Message: e.Message}
+	}
+	if out == nil {
+		return nil
+	}
+	return json.NewDecoder(resp.Body).Decode(out)
+}

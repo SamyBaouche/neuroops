@@ -65,6 +65,19 @@ spec:
           - --health-probe-bind-address=:8081
         image: controller:latest
         name: manager
+        env:
+        # Where the operator reads its Secrets (GitHub token).
+        - name: POD_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        # Optional Slack incoming webhook, from a Secret created by the user.
+        - name: SLACK_WEBHOOK_URL
+          valueFrom:
+            secretKeyRef:
+              name: neuroops-slack
+              key: webhook-url
+              optional: true
         ports:
         - containerPort: 8081
           name: health

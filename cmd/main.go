@@ -37,6 +37,7 @@ import (
 
 	remediationv1alpha1 "github.com/SamyBaouche/neuroops/api/v1alpha1"
 	"github.com/SamyBaouche/neuroops/internal/controller"
+	"github.com/SamyBaouche/neuroops/pkg/gitops"
 	"github.com/SamyBaouche/neuroops/pkg/notify"
 	"github.com/SamyBaouche/neuroops/pkg/remediator"
 	"github.com/SamyBaouche/neuroops/pkg/remediators/oomkill"
@@ -201,6 +202,14 @@ func main() {
 		Registry: registry,
 		//nolint:staticcheck // record.EventRecorder keeps PodWatcher testable with record.FakeRecorder.
 		Recorder: mgr.GetEventRecorderFor("neuroops"),
+	}
+	// pr mode: pull requests through the GitHub API, token read from a Secret
+	// in the operator namespace with the uncached API reader.
+	podWatcher.Opener = gitops.NewGitHub()
+	podWatcher.SecretReader = mgr.GetAPIReader()
+	podWatcher.Namespace = os.Getenv("POD_NAMESPACE")
+	if podWatcher.Namespace == "" {
+		podWatcher.Namespace = "neuroops-system"
 	}
 	// Slack is optional: set SLACK_WEBHOOK_URL (from a Secret) to enable it.
 	if slack := notify.NewSlack(os.Getenv("SLACK_WEBHOOK_URL")); slack != nil {
