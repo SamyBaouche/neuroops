@@ -5,7 +5,7 @@
 nameOverride: ""
 image:
   repository: 554448410739.dkr.ecr.us-east-1.amazonaws.com/kubepulse-aws
-  tag: 05c7768eda9f2c76ef9a67e5fb21f61b09b426b1
+  tag: 0df7b4f7430b77ca0d879c115b567427ad58ffd4
   pullPolicy: IfNotPresent
 # Needed to pull from private ECR (e.g. the Secret created by the minikube
 # registry-creds addon). Leave empty when using a local image.
