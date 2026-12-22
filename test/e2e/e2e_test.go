@@ -270,15 +270,46 @@ var _ = Describe("Manager", Ordered, func() {
 
 		// +kubebuilder:scaffold:e2e-webhooks-checks
 
-		// TODO: Customize the e2e test suite with scenarios specific to your project.
-		// Consider applying sample/CR(s) and check their status and/or verifying
-		// the reconciliation by using the metrics, i.e.:
-		// metricsOutput, err := getMetricsOutput()
-		// Expect(err).NotTo(HaveOccurred(), "Failed to retrieve logs from curl pod")
-		// Expect(metricsOutput).To(ContainSubstring(
-		//    fmt.Sprintf(`controller_runtime_reconcile_total{controller="%s",result="success"} 1`,
-		//    strings.ToLower(<Kind>),
-		// ))
+		It("should detect an OOMKill and report the planned fix", func() {
+			By("applying the sample RemediationPolicy (dry-run)")
+			cmd := exec.Command("kubectl", "apply", "-f", "config/samples/remediation_v1alpha1_remediationpolicy.yaml")
+			_, err := utils.Run(cmd)
+			Expect(err).NotTo(HaveOccurred(), "Failed to apply the RemediationPolicy")
+			DeferCleanup(func() {
+				_, _ = utils.Run(exec.Command("kubectl", "delete", "-f",
+					"config/samples/remediation_v1alpha1_remediationpolicy.yaml", "--ignore-not-found"))
+			})
+
+			By("deploying a workload that runs out of memory")
+			cmd = exec.Command("kubectl", "apply", "-f", "examples/oom-quickstart.yaml")
+			_, err = utils.Run(cmd)
+			Expect(err).NotTo(HaveOccurred(), "Failed to apply the OOM quickstart")
+			DeferCleanup(func() {
+				_, _ = utils.Run(exec.Command("kubectl", "delete", "-f", "examples/oom-quickstart.yaml",
+					"--ignore-not-found", "--wait=false"))
+			})
+
+			By("waiting for the NeuroOpsRemediationPlanned event")
+			verifyEvent := func(g Gomega) {
+				cmd := exec.Command("kubectl", "get", "events", "-n", "oom-demo",
+					"--field-selector", "reason=NeuroOpsRemediationPlanned",
+					"-o", "jsonpath={.items[*].message}")
+				output, err := utils.Run(cmd)
+				g.Expect(err).NotTo(HaveOccurred())
+				g.Expect(output).To(ContainSubstring("from 128Mi to 192Mi"))
+			}
+			Eventually(verifyEvent, 4*time.Minute, 5*time.Second).Should(Succeed())
+
+			By("checking the policy status records the remediation")
+			verifyStatus := func(g Gomega) {
+				cmd := exec.Command("kubectl", "get", "remediationpolicy", "default",
+					"-o", "jsonpath={.status.lastRemediation.result}")
+				output, err := utils.Run(cmd)
+				g.Expect(err).NotTo(HaveOccurred())
+				g.Expect(output).To(Equal("reported"))
+			}
+			Eventually(verifyStatus, time.Minute, 5*time.Second).Should(Succeed())
+		})
 	})
 })
 

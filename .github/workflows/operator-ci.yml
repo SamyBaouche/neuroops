@@ -54,3 +54,29 @@ jobs:
           fi
       - name: Coverage
         run: go tool cover -func=cover.out | tail -n 1
+
+  e2e:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Cache tool binaries
+        uses: actions/cache@v4
+        with:
+          path: bin
+          key: bin-e2e-${{ runner.os }}-${{ hashFiles('Makefile') }}
+      - name: Install kind
+        run: go install sigs.k8s.io/kind@latest
+      - name: End-to-end test on kind (OOMKill to NeuroOps event)
+        run: make test-e2e
+        env:
+          # No webhooks yet, so CertManager is not needed.
+          CERT_MANAGER_INSTALL_SKIP: "true"
+      - name: Operator logs on failure
+        if: failure()
+        run: |
+          kubectl logs -n neuroops-system -l control-plane=controller-manager --tail=200 || true
+          kubectl get events -A --sort-by=.lastTimestamp | tail -n 50 || true
