@@ -1,0 +1,43 @@
+# See NeuroOps propose a rollback after a bad deploy (kind is fine).
+#
+#   kubectl apply -f config/samples/remediation_v1alpha1_remediationpolicy.yaml
+#   kubectl apply -f examples/crashloop-quickstart.yaml
+#   kubectl rollout status deploy/web -n crashloop-demo
+#
+# Now ship a "bad release": busybox exits at once, so the pod crash-loops.
+#
+#   kubectl set image deploy/web -n crashloop-demo web=busybox:1.37
+#   kubectl get events -n crashloop-demo --field-selector reason=NeuroOpsRemediationPlanned -w
+#
+# After about a minute (3 restarts) NeuroOps proposes rolling back to the
+# image of the previous revision, nginx:1.27-alpine.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: crashloop-demo
+  labels:
+    neuroops.io/enabled: "true"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: crashloop-demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: nginx:1.27-alpine
+          resources:
+            requests:
+              memory: 32Mi
+            limits:
+              memory: 64Mi

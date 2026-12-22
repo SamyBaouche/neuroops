@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -56,7 +55,7 @@ func (r *Remediator) Detect(_ context.Context, obj client.Object) (*remediator.F
 	if !ok {
 		return nil, nil
 	}
-	deployment, ok := deploymentName(pod)
+	deployment, _, ok := remediator.DeploymentOf(pod)
 	if !ok {
 		return nil, nil
 	}
@@ -154,21 +153,6 @@ func oomTermination(cs corev1.ContainerStatus) *corev1.ContainerStateTerminated 
 		return t
 	}
 	return nil
-}
-
-// deploymentName finds the Deployment behind a pod without an API call: the
-// owning ReplicaSet is named <deployment>-<pod-template-hash>.
-func deploymentName(pod *corev1.Pod) (string, bool) {
-	hash := pod.Labels[appsv1.DefaultDeploymentUniqueLabelKey]
-	for _, ref := range pod.OwnerReferences {
-		if ref.Kind != "ReplicaSet" || hash == "" {
-			continue
-		}
-		if name, found := strings.CutSuffix(ref.Name, "-"+hash); found && name != "" {
-			return name, true
-		}
-	}
-	return "", false
 }
 
 func memoryLimit(pod *corev1.Pod, container string) (resource.Quantity, bool) {
