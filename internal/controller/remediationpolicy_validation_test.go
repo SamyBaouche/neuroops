@@ -41,6 +41,39 @@ var _ = Describe("RemediationPolicy validation", func() {
 		Expect(oom.MaxMemory.Cmp(resource.MustParse("2Gi"))).To(Equal(0))
 	})
 
+	It("applies guardrail defaults", func() {
+		p := newPolicy("guardrail-defaults", remediationv1alpha1.RemediationPolicySpec{})
+		Expect(createAndCleanup(p)).To(Succeed())
+
+		g := p.Spec.Guardrails
+		Expect(g).NotTo(BeNil())
+		Expect(*g.MaxPullRequestsPerHour).To(Equal(int32(3)))
+		Expect(*g.MaxReplicas).To(Equal(int32(10)))
+		Expect(g.MaxMemory.Cmp(resource.MustParse("4Gi"))).To(Equal(0))
+		Expect(g.AllowAuto).To(BeFalse())
+		Expect(*p.Spec.Remediators.Rollout.Enabled).To(BeTrue())
+	})
+
+	It("rejects auto mode unless guardrails.allowAuto is true", func() {
+		p := newPolicy("auto-locked", remediationv1alpha1.RemediationPolicySpec{Mode: remediationv1alpha1.ModeAuto})
+		err := createAndCleanup(p)
+		Expect(apierrors.IsInvalid(err)).To(BeTrue())
+		Expect(err.Error()).To(ContainSubstring("auto mode needs guardrails.allowAuto: true"))
+
+		p = newPolicy("auto-allowed", remediationv1alpha1.RemediationPolicySpec{
+			Mode:       remediationv1alpha1.ModeAuto,
+			Guardrails: &remediationv1alpha1.GuardrailsSpec{AllowAuto: true},
+		})
+		Expect(createAndCleanup(p)).To(Succeed())
+	})
+
+	It("rejects maxPullRequestsPerHour out of range", func() {
+		p := newPolicy("bad-rate", remediationv1alpha1.RemediationPolicySpec{
+			Guardrails: &remediationv1alpha1.GuardrailsSpec{MaxPullRequestsPerHour: new(int32(0))},
+		})
+		Expect(apierrors.IsInvalid(createAndCleanup(p))).To(BeTrue())
+	})
+
 	It("rejects an unknown mode", func() {
 		p := newPolicy("bad-mode", remediationv1alpha1.RemediationPolicySpec{Mode: "yolo"})
 		Expect(apierrors.IsInvalid(createAndCleanup(p))).To(BeTrue())

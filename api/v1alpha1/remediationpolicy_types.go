@@ -37,6 +37,7 @@ const (
 
 // RemediationPolicySpec defines which failures NeuroOps fixes, where, and how.
 // +kubebuilder:validation:XValidation:rule="!has(self.mode) || self.mode != 'pr' || has(self.gitops)",message="gitops is required when mode is pr"
+// +kubebuilder:validation:XValidation:rule="!has(self.mode) || self.mode != 'auto' || (has(self.guardrails) && has(self.guardrails.allowAuto) && self.guardrails.allowAuto)",message="auto mode needs guardrails.allowAuto: true"
 type RemediationPolicySpec struct {
 	// mode is what happens with a planned fix: dry-run (report only), pr (open a
 	// pull request) or auto (patch the cluster directly).
@@ -57,6 +58,45 @@ type RemediationPolicySpec struct {
 	// gitops tells NeuroOps where to open pull requests. Required in pr mode.
 	// +optional
 	GitOps *GitOpsSpec `json:"gitops,omitempty"`
+
+	// guardrails are hard limits that apply to every remediator.
+	// +kubebuilder:default={}
+	// +optional
+	Guardrails *GuardrailsSpec `json:"guardrails,omitempty"`
+}
+
+// GuardrailsSpec holds the limits that make NeuroOps safe to run: a plan that
+// breaks one is refused, whatever the remediator proposed.
+type GuardrailsSpec struct {
+	// excludedNamespaces are never touched, even when namespaceSelector matches
+	// them. kube-* namespaces and the operator's own namespace are always excluded.
+	// +listType=set
+	// +optional
+	ExcludedNamespaces []string `json:"excludedNamespaces,omitempty"`
+
+	// maxPullRequestsPerHour caps the pull requests opened per namespace in any
+	// rolling hour, so a flapping workload cannot flood the repository.
+	// +kubebuilder:default=3
+	// +kubebuilder:validation:Minimum=1
+	// +kubebuilder:validation:Maximum=100
+	// +optional
+	MaxPullRequestsPerHour *int32 `json:"maxPullRequestsPerHour,omitempty"`
+
+	// maxMemory caps any memory value a plan proposes (limits and requests).
+	// +kubebuilder:default="4Gi"
+	// +optional
+	MaxMemory *resource.Quantity `json:"maxMemory,omitempty"`
+
+	// maxReplicas caps any replica count a plan proposes.
+	// +kubebuilder:default=10
+	// +kubebuilder:validation:Minimum=1
+	// +optional
+	MaxReplicas *int32 `json:"maxReplicas,omitempty"`
+
+	// allowAuto must be true to use mode auto, so the cluster is never patched
+	// directly by accident.
+	// +optional
+	AllowAuto bool `json:"allowAuto,omitempty"`
 }
 
 // RemediatorsSpec holds the per-remediator settings.
@@ -76,6 +116,20 @@ type RemediatorsSpec struct {
 	// +kubebuilder:default={}
 	// +optional
 	ImagePull *ImagePullSpec `json:"imagePull,omitempty"`
+
+	// rollout reverts the last change of a Deployment whose rollout is stuck
+	// (ProgressDeadlineExceeded).
+	// +kubebuilder:default={}
+	// +optional
+	Rollout *RolloutSpec `json:"rollout,omitempty"`
+}
+
+// RolloutSpec configures the failed rollout remediator.
+type RolloutSpec struct {
+	// enabled turns the remediator on or off.
+	// +kubebuilder:default=true
+	// +optional
+	Enabled *bool `json:"enabled,omitempty"`
 }
 
 // ImagePullSpec configures the ImagePullBackOff remediator.

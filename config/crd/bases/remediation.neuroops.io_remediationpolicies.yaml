@@ -91,6 +91,48 @@ spec:
                 - repository
                 - tokenSecretRef
                 type: object
+              guardrails:
+                default: {}
+                description: guardrails are hard limits that apply to every remediator.
+                properties:
+                  allowAuto:
+                    description: |-
+                      allowAuto must be true to use mode auto, so the cluster is never patched
+                      directly by accident.
+                    type: boolean
+                  excludedNamespaces:
+                    description: |-
+                      excludedNamespaces are never touched, even when namespaceSelector matches
+                      them. kube-* namespaces and the operator's own namespace are always excluded.
+                    items:
+                      type: string
+                    type: array
+                    x-kubernetes-list-type: set
+                  maxMemory:
+                    anyOf:
+                    - type: integer
+                    - type: string
+                    default: 4Gi
+                    description: maxMemory caps any memory value a plan proposes (limits
+                      and requests).
+                    pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                    x-kubernetes-int-or-string: true
+                  maxPullRequestsPerHour:
+                    default: 3
+                    description: |-
+                      maxPullRequestsPerHour caps the pull requests opened per namespace in any
+                      rolling hour, so a flapping workload cannot flood the repository.
+                    format: int32
+                    maximum: 100
+                    minimum: 1
+                    type: integer
+                  maxReplicas:
+                    default: 10
+                    description: maxReplicas caps any replica count a plan proposes.
+                    format: int32
+                    minimum: 1
+                    type: integer
+                type: object
               mode:
                 default: dry-run
                 description: |-
@@ -202,11 +244,25 @@ spec:
                         pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
                         x-kubernetes-int-or-string: true
                     type: object
+                  rollout:
+                    default: {}
+                    description: |-
+                      rollout reverts the last change of a Deployment whose rollout is stuck
+                      (ProgressDeadlineExceeded).
+                    properties:
+                      enabled:
+                        default: true
+                        description: enabled turns the remediator on or off.
+                        type: boolean
+                    type: object
                 type: object
             type: object
             x-kubernetes-validations:
             - message: gitops is required when mode is pr
               rule: '!has(self.mode) || self.mode != ''pr'' || has(self.gitops)'
+            - message: 'auto mode needs guardrails.allowAuto: true'
+              rule: '!has(self.mode) || self.mode != ''auto'' || (has(self.guardrails)
+                && has(self.guardrails.allowAuto) && self.guardrails.allowAuto)'
           status:
             description: status defines the observed state of RemediationPolicy
             properties:
