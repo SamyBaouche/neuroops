@@ -5,6 +5,7 @@ package remediatortest
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -27,6 +28,10 @@ type Case struct {
 	WantRefused bool
 	// WantChanges, when set, must match Plan.Changes exactly.
 	WantChanges []remediator.Change
+	// WantReportOnly is whether the plan is a diagnosis with nothing to change.
+	WantReportOnly bool
+	// WantSummary, when set, must be contained in Plan.Summary.
+	WantSummary string
 }
 
 // Run executes every case against the remediator: Detect, then Plan when a
@@ -78,6 +83,12 @@ func Run(t *testing.T, r remediator.Remediator, cases []Case) {
 			}
 			if p.Summary == "" {
 				t.Errorf("plan has no Summary")
+			}
+			if p.ReportOnly != tc.WantReportOnly {
+				t.Errorf("Plan.ReportOnly = %v, want %v", p.ReportOnly, tc.WantReportOnly)
+			}
+			if tc.WantSummary != "" && !strings.Contains(p.Summary, tc.WantSummary) {
+				t.Errorf("Plan.Summary = %q, want it to contain %q", p.Summary, tc.WantSummary)
 			}
 			if tc.WantChanges != nil && !slices.Equal(p.Changes, tc.WantChanges) {
 				t.Errorf("Plan.Changes = %+v, want %+v", p.Changes, tc.WantChanges)

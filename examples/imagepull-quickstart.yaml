@@ -1,0 +1,49 @@
+# See NeuroOps diagnose an image that cannot be pulled (kind is fine).
+#
+#   kubectl apply -f config/samples/remediation_v1alpha1_remediationpolicy.yaml
+#   kubectl apply -f examples/imagepull-quickstart.yaml
+#   kubectl rollout status deploy/shop -n imagepull-demo
+#
+# 1. A typo in the tag: NeuroOps proposes the tag the Deployment ran before.
+#
+#   kubectl set image deploy/shop -n imagepull-demo shop=nginx:1.27-alpne
+#   kubectl get events -n imagepull-demo --field-selector reason=NeuroOpsRemediationPlanned -w
+#
+# 2. A tag that does not exist and is not a typo: a diagnosis only.
+#
+#   kubectl rollout undo deploy/shop -n imagepull-demo
+#   kubectl set image deploy/shop -n imagepull-demo shop=nginx:does-not-exist
+#   kubectl get events -n imagepull-demo --field-selector reason=NeuroOpsDiagnosis -w
+#
+# The second incident on the same container is reported after the 10-minute
+# dedupe window, or right away after restarting the operator.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: imagepull-demo
+  labels:
+    neuroops.io/enabled: "true"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shop
+  namespace: imagepull-demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: shop
+  template:
+    metadata:
+      labels:
+        app: shop
+    spec:
+      containers:
+        - name: shop
+          image: nginx:1.27-alpine
+          resources:
+            requests:
+              memory: 32Mi
+            limits:
+              memory: 64Mi

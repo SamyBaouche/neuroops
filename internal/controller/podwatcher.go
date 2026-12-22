@@ -34,6 +34,7 @@ const (
 	ReasonRemediationRefused = "NeuroOpsRemediationRefused"
 	ReasonPullRequestOpened  = "NeuroOpsPullRequestOpened"
 	ReasonPullRequestFailed  = "NeuroOpsPullRequestFailed"
+	ReasonDiagnosis          = "NeuroOpsDiagnosis"
 
 	// AnnotationValuesPath on a Deployment names the Helm values file to
 	// patch in the GitOps repository. It overrides spec.gitops.valuesPath.
@@ -128,7 +129,7 @@ func (r *PodWatcher) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 // outcome is what happened to a plan, reported as event, log, Slack and status.
 type outcome struct {
 	reason  string
-	result  string // reported, refused, pr-opened, failed
+	result  string // reported, diagnosed, refused, pr-opened, failed
 	message string
 	url     string
 }
@@ -148,6 +149,9 @@ func (r *PodWatcher) report(
 	switch {
 	case plan.Refused:
 		out = outcome{reason: ReasonRemediationRefused, result: "refused", message: plan.RefusedReason}
+	case plan.ReportOnly:
+		// A diagnosis has nothing to change in Git: report it in every mode.
+		out = outcome{reason: ReasonDiagnosis, result: "diagnosed", message: plan.Summary}
 	case mode == remediationv1alpha1.ModePR:
 		out = r.openPullRequest(ctx, policy, deployment, plan)
 	default:
@@ -172,7 +176,7 @@ func (r *PodWatcher) report(
 			f.Reason, f.Workload.String(), f.Container, out.message)
 		if out.url != "" {
 			text += "\nReview: " + out.url
-		} else if out.result == "reported" && plan.Explanation != "" {
+		} else if (out.result == "reported" || out.result == "diagnosed") && plan.Explanation != "" {
 			text += "\n\n" + plan.Explanation
 		}
 		if err := r.Notifier.Notify(ctx, text); err != nil {
