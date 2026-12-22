@@ -18,6 +18,8 @@ spec:
       maxMemory: 2Gi
     crashLoop:
       enabled: true
+    imagePull:
+      enabled: true
   # Needed only in pr mode:
   # gitops:
   #   repository: SamyBaouche/neuroops

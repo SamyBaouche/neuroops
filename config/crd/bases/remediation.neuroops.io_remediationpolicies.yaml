@@ -165,6 +165,16 @@ spec:
                         description: enabled turns the remediator on or off.
                         type: boolean
                     type: object
+                  imagePull:
+                    default: {}
+                    description: imagePull diagnoses images that cannot be pulled
+                      (ImagePullBackOff).
+                    properties:
+                      enabled:
+                        default: true
+                        description: enabled turns the remediator on or off.
+                        type: boolean
+                    type: object
                   oomKill:
                     default: {}
                     description: oomKill raises the memory limit of containers killed

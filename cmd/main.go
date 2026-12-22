@@ -41,6 +41,7 @@ import (
 	"github.com/SamyBaouche/neuroops/pkg/notify"
 	"github.com/SamyBaouche/neuroops/pkg/remediator"
 	"github.com/SamyBaouche/neuroops/pkg/remediators/crashloop"
+	"github.com/SamyBaouche/neuroops/pkg/remediators/imagepull"
 	"github.com/SamyBaouche/neuroops/pkg/remediators/oomkill"
 	// +kubebuilder:scaffold:imports
 )
@@ -195,7 +196,7 @@ func main() {
 		os.Exit(1)
 	}
 	registry := remediator.NewRegistry()
-	registry.MustRegister(oomkill.New(), crashloop.New(mgr.GetClient()))
+	registry.MustRegister(oomkill.New(), crashloop.New(mgr.GetClient()), imagepull.New(mgr.GetClient()))
 
 	podWatcher := &controller.PodWatcher{
 		Client:   mgr.GetClient(),

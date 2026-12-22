@@ -26,3 +26,17 @@ func DeploymentOf(pod *corev1.Pod) (deployment, replicaSet string, ok bool) {
 	}
 	return "", "", false
 }
+
+// SplitImage splits registry/repo:tag into repository and tag ("latest" when
+// there is no tag). A port in the registry host is not mistaken for a tag.
+// Digest-pinned images (repo@sha256:...) are returned as-is with tag "".
+func SplitImage(image string) (repository, tag string) {
+	if strings.Contains(image, "@") {
+		return image, ""
+	}
+	slash := strings.LastIndex(image, "/")
+	if colon := strings.LastIndex(image, ":"); colon > slash {
+		return image[:colon], image[colon+1:]
+	}
+	return image, "latest"
+}

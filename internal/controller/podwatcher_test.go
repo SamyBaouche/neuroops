@@ -35,6 +35,27 @@ func (f *fakeOpener) Open(_ context.Context, req gitops.Request) (gitops.Result,
 
 // These tests drive the PodWatcher against envtest: a real API server with
 // no kubelet, so the OOMKilled status is written by the test.
+// diagnosisOnly is a remediator whose plans are always diagnoses, to test how
+// the controller reports ReportOnly plans.
+type diagnosisOnly struct{}
+
+func (diagnosisOnly) Name() string { return "diagnosis" }
+
+func (diagnosisOnly) Detect(_ context.Context, obj client.Object) (*remediator.Finding, error) {
+	return &remediator.Finding{
+		Remediator: "diagnosis",
+		Workload:   remediator.Workload{Namespace: obj.GetNamespace(), Kind: "Deployment", Name: "api"},
+		Container:  "api",
+		Reason:     "ImagePullBackOff",
+	}, nil
+}
+
+func (diagnosisOnly) Plan(
+	_ context.Context, f *remediator.Finding, _ *remediationv1alpha1.RemediationPolicySpec,
+) (*remediator.Plan, error) {
+	return &remediator.Plan{Finding: f, Summary: "api: registry refused to pull", ReportOnly: true}, nil
+}
+
 var _ = Describe("PodWatcher in dry-run mode", func() {
 	const hash = "7d9f8c6b5"
 
@@ -207,6 +228,29 @@ var _ = Describe("PodWatcher in dry-run mode", func() {
 		Expect(opener.requests).To(BeEmpty())
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(policy), policy)).To(Succeed())
 		Expect(policy.Status.LastRemediation.Result).To(Equal("failed"))
+	})
+
+	It("reports a diagnosis without opening a pull request, even in pr mode", func() {
+		createNamespace("diag-pr", true)
+		policy := createPolicyWith("pr-policy-diagnosis", prSpec)
+		key := createOOMKilledPod("diag-pr", valuesAnnotation)
+
+		reg := remediator.NewRegistry()
+		reg.MustRegister(diagnosisOnly{})
+		rec := record.NewFakeRecorder(10)
+		opener := &fakeOpener{url: "https://example.invalid"}
+		watcher := &PodWatcher{Client: k8sClient, Scheme: k8sClient.Scheme(), Registry: reg, Recorder: rec,
+			Opener: opener, SecretReader: k8sClient, Namespace: operatorNamespace}
+
+		_, err := watcher.Reconcile(ctx, reconcile.Request{NamespacedName: key})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(rec.Events).To(Receive(And(
+			ContainSubstring("Warning "+ReasonDiagnosis),
+			ContainSubstring("registry refused to pull"),
+		)))
+		Expect(opener.requests).To(BeEmpty())
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(policy), policy)).To(Succeed())
+		Expect(policy.Status.LastRemediation.Result).To(Equal("diagnosed"))
 	})
 
 	It("ignores namespaces that no policy selects", func() {

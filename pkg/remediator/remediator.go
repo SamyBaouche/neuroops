@@ -86,4 +86,7 @@ type Plan struct {
 	Refused bool
 	// RefusedReason explains a refusal, e.g. "would exceed maxMemory 2Gi".
 	RefusedReason string
+	// ReportOnly marks a diagnosis: there is nothing to change in Git, so the
+	// plan is reported (event, Slack) in every mode, never opened as a PR.
+	ReportOnly bool
 }

@@ -153,8 +153,8 @@ func (r *Remediator) Plan(
 		return refuse("digest-pinned images are not rolled back automatically yet"), nil
 	}
 
-	curRepo, curTag := splitImage(current)
-	prevRepo, prevTag := splitImage(previous)
+	curRepo, curTag := remediator.SplitImage(current)
+	prevRepo, prevTag := remediator.SplitImage(previous)
 	prefix := "containers[" + f.Container + "]."
 	var changes []remediator.Change
 	if curRepo != prevRepo {
@@ -210,16 +210,6 @@ func containerImage(containers []corev1.Container, name string) string {
 		}
 	}
 	return ""
-}
-
-// splitImage splits registry/repo:tag into repository and tag ("latest" when
-// no tag). A port in the registry host is not mistaken for a tag.
-func splitImage(image string) (string, string) {
-	slash := strings.LastIndex(image, "/")
-	if colon := strings.LastIndex(image, ":"); colon > slash {
-		return image[:colon], image[colon+1:]
-	}
-	return image, "latest"
 }
 
 func explanation(f *remediator.Finding, current, previous string) string {

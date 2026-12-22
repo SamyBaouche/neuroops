@@ -71,6 +71,19 @@ type RemediatorsSpec struct {
 	// +kubebuilder:default={}
 	// +optional
 	CrashLoop *CrashLoopSpec `json:"crashLoop,omitempty"`
+
+	// imagePull diagnoses images that cannot be pulled (ImagePullBackOff).
+	// +kubebuilder:default={}
+	// +optional
+	ImagePull *ImagePullSpec `json:"imagePull,omitempty"`
+}
+
+// ImagePullSpec configures the ImagePullBackOff remediator.
+type ImagePullSpec struct {
+	// enabled turns the remediator on or off.
+	// +kubebuilder:default=true
+	// +optional
+	Enabled *bool `json:"enabled,omitempty"`
 }
 
 // CrashLoopSpec configures the CrashLoopBackOff remediator.
