@@ -1,6 +1,8 @@
 package controller
 
 import (
+	"context"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	appsv1 "k8s.io/api/apps/v1"
@@ -13,9 +15,23 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	remediationv1alpha1 "github.com/SamyBaouche/neuroops/api/v1alpha1"
+	"github.com/SamyBaouche/neuroops/pkg/gitops"
 	"github.com/SamyBaouche/neuroops/pkg/remediator"
 	"github.com/SamyBaouche/neuroops/pkg/remediators/oomkill"
 )
+
+const operatorNamespace = "neuroops-system"
+
+// fakeOpener records pull request requests instead of calling GitHub.
+type fakeOpener struct {
+	url      string
+	requests []gitops.Request
+}
+
+func (f *fakeOpener) Open(_ context.Context, req gitops.Request) (gitops.Result, error) {
+	f.requests = append(f.requests, req)
+	return gitops.Result{URL: f.url}, nil
+}
 
 // These tests drive the PodWatcher against envtest: a real API server with
 // no kubelet, so the OOMKilled status is written by the test.
@@ -39,7 +55,7 @@ var _ = Describe("PodWatcher in dry-run mode", func() {
 
 	// createOOMKilledPod creates a Deployment and one of its pods, then marks
 	// the pod's container as OOMKilled with a 256Mi limit.
-	createOOMKilledPod := func(namespace string) types.NamespacedName {
+	createOOMKilledPod := func(namespace string, annotations map[string]string) types.NamespacedName {
 		podLabels := map[string]string{"app": "api", "pod-template-hash": hash}
 		container := corev1.Container{
 			Name:  "api",
@@ -49,7 +65,7 @@ var _ = Describe("PodWatcher in dry-run mode", func() {
 			},
 		}
 		dep := &appsv1.Deployment{
-			ObjectMeta: metav1.ObjectMeta{Namespace: namespace, Name: "api"},
+			ObjectMeta: metav1.ObjectMeta{Namespace: namespace, Name: "api", Annotations: annotations},
 			Spec: appsv1.DeploymentSpec{
 				Selector: &metav1.LabelSelector{MatchLabels: map[string]string{"app": "api"}},
 				Template: corev1.PodTemplateSpec{
@@ -90,25 +106,29 @@ var _ = Describe("PodWatcher in dry-run mode", func() {
 		return client.ObjectKeyFromObject(pod)
 	}
 
-	createPolicy := func(name string) *remediationv1alpha1.RemediationPolicy {
-		p := &remediationv1alpha1.RemediationPolicy{
-			ObjectMeta: metav1.ObjectMeta{Name: name},
-			Spec: remediationv1alpha1.RemediationPolicySpec{
-				Mode: remediationv1alpha1.ModeDryRun,
-				NamespaceSelector: &metav1.LabelSelector{
-					MatchLabels: map[string]string{"neuroops.io/enabled": "true"},
-				},
-			},
-		}
+	createPolicyWith := func(name string, spec remediationv1alpha1.RemediationPolicySpec) *remediationv1alpha1.RemediationPolicy {
+		spec.NamespaceSelector = &metav1.LabelSelector{MatchLabels: map[string]string{"neuroops.io/enabled": "true"}}
+		p := &remediationv1alpha1.RemediationPolicy{ObjectMeta: metav1.ObjectMeta{Name: name}, Spec: spec}
 		Expect(k8sClient.Create(ctx, p)).To(Succeed())
 		DeferCleanup(func() { Expect(k8sClient.Delete(ctx, p)).To(Succeed()) })
 		return p
 	}
+	createPolicy := func(name string) *remediationv1alpha1.RemediationPolicy {
+		return createPolicyWith(name, remediationv1alpha1.RemediationPolicySpec{Mode: remediationv1alpha1.ModeDryRun})
+	}
+	prSpec := remediationv1alpha1.RemediationPolicySpec{
+		Mode: remediationv1alpha1.ModePR,
+		GitOps: &remediationv1alpha1.GitOpsSpec{
+			Repository:     "acme/infra",
+			TokenSecretRef: remediationv1alpha1.SecretKeyRef{Name: "neuroops-github"},
+		},
+	}
+	valuesAnnotation := map[string]string{AnnotationValuesPath: "charts/api/values.yaml"}
 
 	It("reports an OOMKill exactly once and records it on the policy", func() {
 		createNamespace("oom-enabled", true)
 		policy := createPolicy("dry-run-policy")
-		key := createOOMKilledPod("oom-enabled")
+		key := createOOMKilledPod("oom-enabled", nil)
 		watcher, rec := newWatcher()
 
 		_, err := watcher.Reconcile(ctx, reconcile.Request{NamespacedName: key})
@@ -132,10 +152,67 @@ var _ = Describe("PodWatcher in dry-run mode", func() {
 		Expect(policy.Status.LastRemediation.Workload).To(Equal("oom-enabled/Deployment/api"))
 	})
 
+	It("opens a pull request in pr mode", func() {
+		createNamespace("oom-pr", true)
+		createNamespace(operatorNamespace, false)
+		secret := &corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{Namespace: operatorNamespace, Name: "neuroops-github"},
+			Data:       map[string][]byte{"token": []byte("ghp_test\n")},
+		}
+		Expect(k8sClient.Create(ctx, secret)).To(Succeed())
+		DeferCleanup(func() { Expect(k8sClient.Delete(ctx, secret)).To(Succeed()) })
+		policy := createPolicyWith("pr-policy", prSpec)
+		key := createOOMKilledPod("oom-pr", valuesAnnotation)
+
+		watcher, rec := newWatcher()
+		opener := &fakeOpener{url: "https://github.com/acme/infra/pull/7"}
+		watcher.Opener, watcher.SecretReader, watcher.Namespace = opener, k8sClient, operatorNamespace
+
+		_, err := watcher.Reconcile(ctx, reconcile.Request{NamespacedName: key})
+		Expect(err).NotTo(HaveOccurred())
+
+		Expect(rec.Events).To(HaveLen(1))
+		event := <-rec.Events
+		Expect(event).To(ContainSubstring("Normal " + ReasonPullRequestOpened))
+		Expect(event).To(ContainSubstring("https://github.com/acme/infra/pull/7"))
+
+		Expect(opener.requests).To(HaveLen(1))
+		req := opener.requests[0]
+		Expect(req.Repository).To(Equal("acme/infra"))
+		Expect(req.BaseBranch).To(Equal("main"))
+		Expect(req.Branch).To(Equal("neuroops/oomkill-oom-pr-api-api"))
+		Expect(req.Path).To(Equal("charts/api/values.yaml"))
+		Expect(req.Edits).To(Equal([]gitops.Edit{{Key: "resources.limits.memory", Value: "384Mi"}}))
+		Expect(req.Token).To(Equal("ghp_test"))
+		Expect(req.Body).To(ContainSubstring("OOMKilled"))
+		Expect(req.Body).To(ContainSubstring("| `charts/api/values.yaml` | `resources.limits.memory` | 256Mi | 384Mi |"))
+
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(policy), policy)).To(Succeed())
+		Expect(policy.Status.LastRemediation.Result).To(Equal("pr-opened"))
+		Expect(policy.Status.LastRemediation.PullRequestURL).To(Equal("https://github.com/acme/infra/pull/7"))
+	})
+
+	It("reports a failure when the token Secret is missing", func() {
+		createNamespace("oom-pr-nosecret", true)
+		policy := createPolicyWith("pr-policy-nosecret", prSpec)
+		key := createOOMKilledPod("oom-pr-nosecret", valuesAnnotation)
+
+		watcher, rec := newWatcher()
+		opener := &fakeOpener{url: "https://example.invalid"}
+		watcher.Opener, watcher.SecretReader, watcher.Namespace = opener, k8sClient, "no-such-namespace"
+
+		_, err := watcher.Reconcile(ctx, reconcile.Request{NamespacedName: key})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(rec.Events).To(Receive(ContainSubstring("Warning " + ReasonPullRequestFailed)))
+		Expect(opener.requests).To(BeEmpty())
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(policy), policy)).To(Succeed())
+		Expect(policy.Status.LastRemediation.Result).To(Equal("failed"))
+	})
+
 	It("ignores namespaces that no policy selects", func() {
 		createNamespace("oom-not-selected", false)
 		createPolicy("selective-policy")
-		key := createOOMKilledPod("oom-not-selected")
+		key := createOOMKilledPod("oom-not-selected", nil)
 		watcher, rec := newWatcher()
 
 		_, err := watcher.Reconcile(ctx, reconcile.Request{NamespacedName: key})
@@ -153,5 +230,22 @@ var _ = Describe("selects", func() {
 		sel := &metav1.LabelSelector{MatchLabels: map[string]string{"team": "a"}}
 		Expect(selects(sel, map[string]string{"team": "a"})).To(BeTrue())
 		Expect(selects(sel, map[string]string{"team": "b"})).To(BeFalse())
+	})
+})
+
+var _ = Describe("pull request helpers", func() {
+	It("maps plan paths to Helm values keys", func() {
+		Expect(valuesKey("containers[api].resources.limits.memory", "")).To(Equal("resources.limits.memory"))
+		Expect(valuesKey("containers[api].resources.limits.memory", "api")).To(Equal("api.resources.limits.memory"))
+		Expect(valuesKey("replicas", "")).To(Equal("replicas"))
+	})
+
+	It("builds a safe, deterministic branch name", func() {
+		f := &remediator.Finding{
+			Remediator: "oomkill",
+			Workload:   remediator.Workload{Namespace: "Demo", Kind: "Deployment", Name: "api_v2"},
+			Container:  "web",
+		}
+		Expect(branchName(f)).To(Equal("neuroops/oomkill-demo-api-v2-web"))
 	})
 })

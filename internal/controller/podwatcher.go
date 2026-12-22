@@ -18,6 +18,7 @@ import (
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 
 	remediationv1alpha1 "github.com/SamyBaouche/neuroops/api/v1alpha1"
+	"github.com/SamyBaouche/neuroops/pkg/gitops"
 	"github.com/SamyBaouche/neuroops/pkg/notify"
 	"github.com/SamyBaouche/neuroops/pkg/remediator"
 )
@@ -31,6 +32,15 @@ type EventRecorder interface {
 const (
 	ReasonRemediationPlanned = "NeuroOpsRemediationPlanned"
 	ReasonRemediationRefused = "NeuroOpsRemediationRefused"
+	ReasonPullRequestOpened  = "NeuroOpsPullRequestOpened"
+	ReasonPullRequestFailed  = "NeuroOpsPullRequestFailed"
+
+	// AnnotationValuesPath on a Deployment names the Helm values file to
+	// patch in the GitOps repository. It overrides spec.gitops.valuesPath.
+	AnnotationValuesPath = "neuroops.io/values-path"
+	// AnnotationValuesPrefix is the values key that holds the container's
+	// settings when the chart nests them (e.g. api for api.resources...).
+	AnnotationValuesPrefix = "neuroops.io/values-prefix"
 
 	// incidentTTL is how long the same incident is not reported again.
 	incidentTTL = 10 * time.Minute
@@ -40,8 +50,9 @@ const (
 // remediator whether it sees a failure, finds the RemediationPolicy that
 // covers the namespace, plans the fix and reports it.
 //
-// Only dry-run is implemented here: the plan becomes a Kubernetes event on
-// the workload and an optional Slack message. pr and auto modes come next.
+// In dry-run the plan becomes a Kubernetes event on the workload and an
+// optional Slack message; in pr mode it becomes a pull request on the GitOps
+// repository. auto mode comes later.
 type PodWatcher struct {
 	client.Client
 	Scheme   *runtime.Scheme
@@ -49,6 +60,13 @@ type PodWatcher struct {
 	Recorder EventRecorder
 	// Notifier is optional (nil disables Slack).
 	Notifier notify.Notifier
+	// Opener opens pull requests in pr mode.
+	Opener gitops.Opener
+	// SecretReader reads the GitHub token Secret. Use the manager's API
+	// reader so Secrets are not cached cluster-wide.
+	SecretReader client.Reader
+	// Namespace is where the operator runs and where its Secrets live.
+	Namespace string
 
 	seen *dedupe
 }
@@ -60,6 +78,7 @@ type PodWatcher struct {
 // +kubebuilder:rbac:groups=apps,resources=deployments,verbs=get;list;watch
 // +kubebuilder:rbac:groups=remediation.neuroops.io,resources=remediationpolicies,verbs=get;list;watch
 // +kubebuilder:rbac:groups=remediation.neuroops.io,resources=remediationpolicies/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups="",namespace=neuroops-system,resources=secrets,verbs=get
 
 // Reconcile runs every remediator against the pod.
 func (r *PodWatcher) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
@@ -106,32 +125,54 @@ func (r *PodWatcher) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	return ctrl.Result{}, nil
 }
 
-// report applies the policy mode to a plan. Only dry-run exists for now; other
-// modes fall back to a dry-run report so nothing is changed by surprise.
+// outcome is what happened to a plan, reported as event, log, Slack and status.
+type outcome struct {
+	reason  string
+	result  string // reported, refused, pr-opened, failed
+	message string
+	url     string
+}
+
+// report applies the policy mode to a plan: dry-run reports it, pr opens a
+// pull request. auto is not implemented yet and reports as dry-run, so
+// nothing is changed by surprise.
 func (r *PodWatcher) report(
 	ctx context.Context, policy *remediationv1alpha1.RemediationPolicy, pod *corev1.Pod, plan *remediator.Plan,
 ) error {
 	log := logf.FromContext(ctx)
 	f := plan.Finding
 	mode := policy.Spec.Mode
-	if mode != remediationv1alpha1.ModeDryRun {
-		log.Info("mode not implemented yet, reporting as dry-run", "mode", mode, "policy", policy.Name)
+	target, deployment := r.workload(ctx, pod, f.Workload)
+
+	var out outcome
+	switch {
+	case plan.Refused:
+		out = outcome{reason: ReasonRemediationRefused, result: "refused", message: plan.RefusedReason}
+	case mode == remediationv1alpha1.ModePR:
+		out = r.openPullRequest(ctx, policy, deployment, plan)
+	default:
+		if mode != remediationv1alpha1.ModeDryRun {
+			log.Info("mode not implemented yet, reporting as dry-run", "mode", mode, "policy", policy.Name)
+		}
+		out = outcome{reason: ReasonRemediationPlanned, result: "reported", message: plan.Summary}
 	}
 
-	target := r.eventTarget(ctx, pod, f.Workload)
-	reason, result, message := ReasonRemediationPlanned, "reported", plan.Summary
-	if plan.Refused {
-		reason, result, message = ReasonRemediationRefused, "refused", plan.RefusedReason
+	eventType := corev1.EventTypeWarning
+	if out.result == "pr-opened" {
+		eventType = corev1.EventTypeNormal
 	}
-	r.Recorder.Eventf(target, corev1.EventTypeWarning, reason, "[%s] %s (policy %s, mode %s)",
-		f.Remediator, message, policy.Name, mode)
-	log.Info("remediation decided", "result", result, "remediator", f.Remediator, "workload", f.Workload.String(),
-		"container", f.Container, "reason", f.Reason, "policy", policy.Name, "mode", mode, "message", message)
+	r.Recorder.Eventf(target, eventType, out.reason, "[%s] %s (policy %s, mode %s)",
+		f.Remediator, out.message, policy.Name, mode)
+	log.Info("remediation decided", "result", out.result, "remediator", f.Remediator,
+		"workload", f.Workload.String(), "container", f.Container, "reason", f.Reason,
+		"policy", policy.Name, "mode", mode, "message", out.message)
 
 	if r.Notifier != nil {
 		text := fmt.Sprintf(":rotating_light: *%s* on `%s` (container `%s`)\n%s",
-			f.Reason, f.Workload.String(), f.Container, message)
-		if !plan.Refused && plan.Explanation != "" {
+			f.Reason, f.Workload.String(), f.Container, out.message)
+		if out.url != "" {
+			text += "\nReview: " + out.url
+		} else if out.result == "reported" && plan.Explanation != "" {
 			text += "\n\n" + plan.Explanation
 		}
 		if err := r.Notifier.Notify(ctx, text); err != nil {
@@ -141,25 +182,164 @@ func (r *PodWatcher) report(
 	}
 
 	return r.recordLastRemediation(ctx, policy, remediationv1alpha1.LastRemediation{
-		Time:       metav1.NewTime(time.Now()),
-		Remediator: f.Remediator,
-		Workload:   f.Workload.String(),
-		Result:     result,
-		Message:    message,
+		Time:           metav1.NewTime(time.Now()),
+		Remediator:     f.Remediator,
+		Workload:       f.Workload.String(),
+		Result:         out.result,
+		Message:        out.message,
+		PullRequestURL: out.url,
 	})
 }
 
-// eventTarget returns the Deployment to attach the event to, or the pod when
-// the Deployment cannot be read.
-func (r *PodWatcher) eventTarget(ctx context.Context, pod *corev1.Pod, w remediator.Workload) runtime.Object {
+// openPullRequest turns the plan into a pull request on the policy's GitOps
+// repository. Failures are reported, not retried in a loop.
+func (r *PodWatcher) openPullRequest(
+	ctx context.Context, policy *remediationv1alpha1.RemediationPolicy, deployment *appsv1.Deployment,
+	plan *remediator.Plan,
+) outcome {
+	fail := func(format string, args ...any) outcome {
+		return outcome{reason: ReasonPullRequestFailed, result: "failed", message: fmt.Sprintf(format, args...)}
+	}
+	if r.Opener == nil || policy.Spec.GitOps == nil {
+		return fail("pr mode needs spec.gitops and a configured opener")
+	}
+	g := policy.Spec.GitOps
+
+	valuesPath, prefix := g.ValuesPath, ""
+	if deployment != nil {
+		if v := deployment.Annotations[AnnotationValuesPath]; v != "" {
+			valuesPath = v
+		}
+		prefix = deployment.Annotations[AnnotationValuesPrefix]
+	}
+	if valuesPath == "" {
+		return fail("no values file: set the %s annotation on the Deployment or spec.gitops.valuesPath",
+			AnnotationValuesPath)
+	}
+
+	token, err := r.githubToken(ctx, g.TokenSecretRef)
+	if err != nil {
+		return fail("cannot read the GitHub token: %v", err)
+	}
+
+	edits := make([]gitops.Edit, 0, len(plan.Changes))
+	for _, c := range plan.Changes {
+		edits = append(edits, gitops.Edit{Key: valuesKey(c.Path, prefix), Value: c.To})
+	}
+	baseBranch := g.BaseBranch
+	if baseBranch == "" {
+		baseBranch = "main"
+	}
+	res, err := r.Opener.Open(ctx, gitops.Request{
+		Repository: g.Repository,
+		BaseBranch: baseBranch,
+		Branch:     branchName(plan.Finding),
+		Path:       valuesPath,
+		Edits:      edits,
+		Title:      plan.Summary,
+		Body:       prBody(policy.Name, valuesPath, plan, edits),
+		Token:      token,
+	})
+	if err != nil {
+		return fail("could not open the pull request: %v", err)
+	}
+	msg := "Opened " + res.URL + ": " + plan.Summary
+	if res.AlreadyOpen {
+		msg = "Pull request already open: " + res.URL
+	}
+	return outcome{reason: ReasonPullRequestOpened, result: "pr-opened", message: msg, url: res.URL}
+}
+
+func (r *PodWatcher) githubToken(ctx context.Context, ref remediationv1alpha1.SecretKeyRef) (string, error) {
+	if r.SecretReader == nil {
+		return "", fmt.Errorf("no secret reader configured")
+	}
+	var secret corev1.Secret
+	key := client.ObjectKey{Namespace: r.Namespace, Name: ref.Name}
+	if err := r.SecretReader.Get(ctx, key, &secret); err != nil {
+		return "", err
+	}
+	field := ref.Key
+	if field == "" {
+		field = "token"
+	}
+	token := strings.TrimSpace(string(secret.Data[field]))
+	if token == "" {
+		return "", fmt.Errorf("secret %s/%s has no key %q", r.Namespace, ref.Name, field)
+	}
+	return token, nil
+}
+
+// valuesKey maps a plan path such as containers[api].resources.limits.memory
+// to the Helm values key: resources.limits.memory, under an optional prefix
+// for charts that nest the container's values (e.g. api.resources...).
+func valuesKey(path, prefix string) string {
+	if strings.HasPrefix(path, "containers[") {
+		if i := strings.Index(path, "]."); i >= 0 {
+			path = path[i+2:]
+		}
+	}
+	if prefix != "" {
+		return prefix + "." + path
+	}
+	return path
+}
+
+// branchName is deterministic per incident, so a second OOMKill of the same
+// container finds the pull request that is already open.
+func branchName(f *remediator.Finding) string {
+	raw := strings.Join([]string{f.Remediator, f.Workload.Namespace, f.Workload.Name, f.Container}, "-")
+	var b strings.Builder
+	for _, c := range strings.ToLower(raw) {
+		if (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' {
+			b.WriteRune(c)
+		} else {
+			b.WriteRune('-')
+		}
+	}
+	return "neuroops/" + b.String()
+}
+
+func prBody(policy, valuesPath string, plan *remediator.Plan, edits []gitops.Edit) string {
+	var b strings.Builder
+	b.WriteString(plan.Explanation)
+	b.WriteString("\n\n### Change\n\n| File | Key | From | To |\n| --- | --- | --- | --- |\n")
+	for i, e := range edits {
+		from := ""
+		if i < len(plan.Changes) {
+			from = plan.Changes[i].From
+		}
+		fmt.Fprintf(&b, "| `%s` | `%s` | %s | %s |\n", valuesPath, e.Key, from, e.Value)
+	}
+	if len(plan.Finding.Evidence) > 0 {
+		b.WriteString("\n### Evidence\n\n")
+		keys := make([]string, 0, len(plan.Finding.Evidence))
+		for k := range plan.Finding.Evidence {
+			keys = append(keys, k)
+		}
+		slices.Sort(keys)
+		for _, k := range keys {
+			fmt.Fprintf(&b, "- %s: %s\n", k, plan.Finding.Evidence[k])
+		}
+	}
+	fmt.Fprintf(&b, "\n---\nOpened by NeuroOps (remediator `%s`, policy `%s`). "+
+		"Review and merge: your GitOps controller deploys the change.\n", plan.Finding.Remediator, policy)
+	return b.String()
+}
+
+// workload returns the object to attach events to (the Deployment, or the
+// pod when the Deployment cannot be read) and the Deployment itself.
+func (r *PodWatcher) workload(
+	ctx context.Context, pod *corev1.Pod, w remediator.Workload,
+) (runtime.Object, *appsv1.Deployment) {
 	if w.Kind != "Deployment" {
-		return pod
+		return pod, nil
 	}
 	var d appsv1.Deployment
 	if err := r.Get(ctx, client.ObjectKey{Namespace: w.Namespace, Name: w.Name}, &d); err != nil {
-		return pod
+		return pod, nil
 	}
-	return &d
+	return &d, &d
 }
 
 func (r *PodWatcher) recordLastRemediation(

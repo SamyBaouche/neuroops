@@ -1,0 +1,137 @@
+package gitops_test
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/SamyBaouche/neuroops/pkg/gitops"
+)
+
+// fakeGitHub implements the handful of endpoints the opener uses.
+type fakeGitHub struct {
+	mu          sync.Mutex
+	openPRs     []string
+	branchTaken bool
+	committed   string
+	prBody      map[string]string
+	calls       []string
+}
+
+func (f *fakeGitHub) handler(t *testing.T) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		f.calls = append(f.calls, r.Method+" "+r.URL.Path)
+		if r.Header.Get("Authorization") != "Bearer tok" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		reply := func(v any) { _ = json.NewEncoder(w).Encode(v) }
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/repos/acme/infra/pulls":
+			var out []map[string]string
+			for _, u := range f.openPRs {
+				out = append(out, map[string]string{"html_url": u})
+			}
+			reply(out)
+		case r.Method == http.MethodGet && r.URL.Path == "/repos/acme/infra/git/ref/heads/main":
+			reply(map[string]any{"object": map[string]string{"sha": "base123"}})
+		case r.Method == http.MethodGet && r.URL.Path == "/repos/acme/infra/contents/charts/api/values.yaml":
+			content := base64.StdEncoding.EncodeToString([]byte("resources:\n  limits:\n    memory: 256Mi\n"))
+			reply(map[string]string{"sha": "file-" + r.URL.Query().Get("ref"), "content": content})
+		case r.Method == http.MethodPost && r.URL.Path == "/repos/acme/infra/git/refs":
+			if f.branchTaken {
+				w.WriteHeader(http.StatusUnprocessableEntity)
+				reply(map[string]string{"message": "Reference already exists"})
+				return
+			}
+			w.WriteHeader(http.StatusCreated)
+		case r.Method == http.MethodPut && r.URL.Path == "/repos/acme/infra/contents/charts/api/values.yaml":
+			var in map[string]string
+			_ = json.NewDecoder(r.Body).Decode(&in)
+			b, _ := base64.StdEncoding.DecodeString(in["content"])
+			f.committed = in["sha"] + "|" + string(b)
+			reply(map[string]any{})
+		case r.Method == http.MethodPost && r.URL.Path == "/repos/acme/infra/pulls":
+			_ = json.NewDecoder(r.Body).Decode(&f.prBody)
+			w.WriteHeader(http.StatusCreated)
+			reply(map[string]string{"html_url": "https://github.com/acme/infra/pull/7"})
+		default:
+			t.Errorf("unexpected call %s %s", r.Method, r.URL.String())
+			w.WriteHeader(http.StatusNotFound)
+		}
+	})
+}
+
+func request() gitops.Request {
+	return gitops.Request{
+		Repository: "acme/infra",
+		BaseBranch: "main",
+		Branch:     "neuroops/oomkill-demo-api-api",
+		Path:       "charts/api/values.yaml",
+		Edits:      []gitops.Edit{{Key: "resources.limits.memory", Value: "384Mi"}},
+		Title:      "Raise api memory limit",
+		Body:       "Because OOMKilled",
+		Token:      "tok",
+	}
+}
+
+func open(t *testing.T, f *fakeGitHub) gitops.Result {
+	t.Helper()
+	srv := httptest.NewServer(f.handler(t))
+	defer srv.Close()
+	g := gitops.NewGitHub()
+	g.BaseURL = srv.URL
+	res, err := g.Open(context.Background(), request())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res
+}
+
+func TestOpenCreatesBranchCommitAndPR(t *testing.T) {
+	f := &fakeGitHub{}
+	res := open(t, f)
+	if res.URL != "https://github.com/acme/infra/pull/7" || res.AlreadyOpen {
+		t.Fatalf("result = %+v", res)
+	}
+	if !strings.HasPrefix(f.committed, "file-main|") || !strings.Contains(f.committed, "memory: 384Mi") {
+		t.Errorf("committed = %q", f.committed)
+	}
+	if f.prBody["head"] != "neuroops/oomkill-demo-api-api" || f.prBody["base"] != "main" {
+		t.Errorf("pr body = %v", f.prBody)
+	}
+}
+
+func TestOpenReturnsTheExistingPR(t *testing.T) {
+	f := &fakeGitHub{openPRs: []string{"https://github.com/acme/infra/pull/3"}}
+	res := open(t, f)
+	if !res.AlreadyOpen || res.URL != "https://github.com/acme/infra/pull/3" {
+		t.Fatalf("result = %+v", res)
+	}
+	if len(f.calls) != 1 {
+		t.Errorf("nothing should be pushed when a PR is open, calls = %v", f.calls)
+	}
+}
+
+func TestOpenReusesALeftoverBranch(t *testing.T) {
+	f := &fakeGitHub{branchTaken: true}
+	open(t, f)
+	if !strings.HasPrefix(f.committed, "file-neuroops/oomkill-demo-api-api|") {
+		t.Errorf("commit should be based on the branch's file, got %q", f.committed)
+	}
+}
+
+func TestOpenRejectsBadRepository(t *testing.T) {
+	req := request()
+	req.Repository = "infra"
+	if _, err := gitops.NewGitHub().Open(context.Background(), req); err == nil {
+		t.Fatal("want an error for a repository without owner")
+	}
+}
