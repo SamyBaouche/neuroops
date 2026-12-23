@@ -70,7 +70,7 @@ Under CPU load the autoscaler went from 2 to 5 pods. Slack then got `NeuroOpsHPA
 flowchart LR
   push[git push] --> test[GitHub Actions<br/>go test -race]
   test --> image[buildx<br/>linux/amd64 + linux/arm64]
-  image --> ecr[ECR kubepulse-aws<br/>SHA + latest]
+  image --> ecr[ECR neuroops<br/>SHA + latest]
   test --> bump[gitops-update<br/>yq values.yaml]
   bump --> commit["commit [skip ci]"]
   commit --> argo[Argo CD<br/>auto-sync, prune, selfHeal]
@@ -88,7 +88,7 @@ Prometheus, Loki, Tempo, and Grafana still run in the cluster. Alertmanager post
 A push to `main` is the deploy:
 
 1. GitHub Actions runs `go test -race`.
-2. `docker buildx` builds `linux/amd64` and `linux/arm64` and pushes both the commit SHA and `latest` to ECR repository `kubepulse-aws`.
+2. `docker buildx` builds `linux/amd64` and `linux/arm64` and pushes both the commit SHA and `latest` to ECR repository `neuroops` (from `main` only; pull requests just build).
 3. The `gitops-update` job uses `yq` to set `image.repository` and `image.tag` in `charts/demo-app/values.yaml`, then commits `chore(gitops): deploy <sha> [skip ci]`.
 4. Argo CD (`argocd/application.yaml`) syncs that commit on its own (`automated`, `prune`, `selfHeal`) onto Minikube.
 
@@ -98,7 +98,7 @@ Git is the source of truth. `charts/demo-app/values.yaml` holds `hpa.minReplicas
 
 The ECR repository already existed outside Terraform. I brought it into state with `terraform import` and saw 0 drift. Terraform also sets a lifecycle policy that keeps the 30 most recent images. It still does not create a VPC or EKS.
 
-Minikube pulls the private image with the `registry-creds` addon. The chart references the `awsecr-cred` imagePullSecret. The CI user is a dedicated IAM user with only `AmazonEC2ContainerRegistryPowerUser`.
+Minikube pulls the private image with the `registry-creds` addon. The chart references the `awsecr-cred` imagePullSecret. CI pushes with GitHub OIDC: a role trusted only for `main`, allowed to push to this one repository. No AWS keys are stored in GitHub.
 
 ## Install the operator with Helm
 
@@ -120,6 +120,20 @@ kubectl get events -A --field-selector reason=NeuroOpsRemediationPlanned -w
 Values worth knowing: `policy.mode` (`dry-run` or `pr`), `policy.guardrails`,
 `slack.enabled`, `metrics.serviceMonitor.enabled`, `dashboard.enabled`, and
 `ai.enabled` (off by default).
+
+## Run it on AWS
+
+A demo EKS cluster on Spot ARM nodes, about 0.14 USD/hour, destroyed after
+each session. Details in [terraform/README.md](terraform/README.md) and
+[docs/aws-costs.md](docs/aws-costs.md).
+
+```bash
+make tf-bootstrap                          # once: Terraform state bucket
+make tf-global BUDGET_EMAIL=you@example.com  # budget alerts, ECR, GitHub OIDC
+make up                                    # VPC + EKS, then kubeconfig
+kubectl get nodes                          # 2 Spot ARM nodes
+make down                                  # nothing billable left
+```
 
 ## Run it locally
 
@@ -176,7 +190,6 @@ After a reboot Vault is sealed. Run `./vault/setup.sh` again to unseal it. The u
 
 ## Limitations
 
-- CI logs in with static IAM access keys. A production setup would use GitHub OIDC and an IAM role, so there are no long-lived keys.
 - `registry-creds` is an unmaintained third-party addon. On EKS I would use IRSA or a node IAM role instead.
 - One local Minikube cluster. There is no staging or production promotion.
 - Vault is a lab install: I unseal it by hand, TLS is off, and the scripts still use the root token.

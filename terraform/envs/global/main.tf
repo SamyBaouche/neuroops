@@ -1,0 +1,130 @@
+# Always-on, near-zero-cost resources: the budget guardrail, the ECR
+# repository and the GitHub OIDC roles. Apply this before anything else.
+
+terraform {
+  required_version = ">= 1.10"
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 6.0"
+    }
+    archive = {
+      source  = "hashicorp/archive"
+      version = "~> 2.7"
+    }
+  }
+  # Bucket passed at init: make tf-global, or
+  # terraform init -backend-config=bucket=neuroops-tfstate-<account-id>
+  backend "s3" {
+    key          = "global/terraform.tfstate"
+    region       = "us-east-1"
+    encrypt      = true
+    use_lockfile = true
+  }
+}
+
+provider "aws" {
+  region = var.aws_region
+  default_tags {
+    tags = {
+      Project     = "neuroops"
+      ManagedBy   = "terraform"
+      Environment = "global"
+    }
+  }
+}
+
+data "aws_caller_identity" "current" {}
+
+# --- Budget (#19) -----------------------------------------------------------
+
+# Credits excluded on purpose: with credits included, the budget would show
+# about 0 USD while the 60 USD of credits burn. This tracks what the credits pay.
+resource "aws_budgets_budget" "monthly" {
+  name         = "neuroops-monthly"
+  budget_type  = "COST"
+  limit_amount = tostring(var.budget_usd)
+  limit_unit   = "USD"
+  time_unit    = "MONTHLY"
+
+  cost_types {
+    include_credit = false
+    include_refund = false
+  }
+
+  dynamic "notification" {
+    for_each = var.alert_thresholds_usd
+    content {
+      comparison_operator        = "GREATER_THAN"
+      threshold                  = notification.value
+      threshold_type             = "ABSOLUTE_VALUE"
+      notification_type          = "ACTUAL"
+      subscriber_email_addresses = [var.budget_email]
+    }
+  }
+
+  # Kill switch: past this actual spend, delete the demo cluster. Billing data
+  # lags by up to about a day, so this fires well below the credits.
+  notification {
+    comparison_operator       = "GREATER_THAN"
+    threshold                 = var.kill_threshold_usd
+    threshold_type            = "ABSOLUTE_VALUE"
+    notification_type         = "ACTUAL"
+    subscriber_sns_topic_arns = [module.killswitch.sns_topic_arn]
+  }
+
+  # Early warning: the forecast says the month will end above the budget.
+  notification {
+    comparison_operator        = "GREATER_THAN"
+    threshold                  = 100
+    threshold_type             = "PERCENTAGE"
+    notification_type          = "FORECASTED"
+    subscriber_email_addresses = [var.budget_email]
+  }
+}
+
+module "killswitch" {
+  source = "../../modules/killswitch"
+}
+
+# --- ECR (#19, #20) ---------------------------------------------------------
+
+resource "aws_ecr_repository" "neuroops" {
+  name                 = "neuroops"
+  image_tag_mutability = "MUTABLE"
+  # Allows terraform destroy even with images left (it is a demo registry).
+  force_delete = true
+
+  image_scanning_configuration {
+    scan_on_push = true
+  }
+}
+
+# Storage is billed per GB: keep the 10 most recent images only. A multi-arch
+# push creates an index plus one image per platform.
+resource "aws_ecr_lifecycle_policy" "neuroops" {
+  repository = aws_ecr_repository.neuroops.name
+
+  policy = jsonencode({
+    rules = [{
+      rulePriority = 1
+      description  = "Keep the 10 most recent images"
+
+      selection = {
+        tagStatus   = "any"
+        countType   = "imageCountMoreThan"
+        countNumber = 10
+      }
+      action = { type = "expire" }
+    }]
+  })
+}
+
+# --- GitHub OIDC (#23) ------------------------------------------------------
+
+module "github_oidc" {
+  source             = "../../modules/iam"
+  github_repository  = var.github_repository
+  ecr_repository_arn = aws_ecr_repository.neuroops.arn
+  state_bucket       = "neuroops-tfstate-${data.aws_caller_identity.current.account_id}"
+}
