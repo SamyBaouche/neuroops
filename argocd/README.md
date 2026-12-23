@@ -6,11 +6,15 @@ Terraform installs Argo CD and one root Application. The root syncs
 | Wave | Application | What |
 | --- | --- | --- |
 | -2 | `external-secrets` | External Secrets Operator (CRDs, controller), AWS credentials from Pod Identity |
+| -3 | `ghcr-charts-repo` | Lets Argo CD pull OCI Helm charts from GHCR |
 | -2 | `kyverno` | Admission policies engine |
+| -2 | `argo-rollouts` | Canary controller and dashboard |
 | -1 | `secret-store` | `ClusterSecretStore` pointing at AWS Secrets Manager |
 | -1 | `policies` | Only images signed by this repository's workflows run in the NeuroOps namespaces |
 | 0 | `kube-prometheus-stack`, `loki`, `tempo`, `alloy` | Metrics, alerts, dashboards, logs, traces |
-| 1 | `demo-app` | The demo API, its SLO, alerts and dashboards |
+| 1 | `demo-app-staging` | Demo API in `neuroops-staging`, deployed by CI on every merge, watched by NeuroOps |
+| 1 | `demo-app-prod` | Demo API in `neuroops` as a canary, changed only by promotion PRs |
+| 1 | `neuroops-operator` | The NeuroOps operator from the released chart (pr mode on staging) |
 | 1 | `dora` | DORA metrics exporter and its Grafana dashboard |
 
 Every app has automated sync with prune and self-heal: a manual `kubectl`

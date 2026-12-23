@@ -1,0 +1,37 @@
+{{- if .Values.rollout.enabled }}
+# Canary with Argo Rollouts: a new version gets a share of the pods at each
+# step, and the error-ratio analysis aborts and rolls back a bad release.
+# Without a service mesh the weight is approximated with replica counts.
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: {{ include "neuroops.name" . }}
+  labels:
+    {{- include "neuroops.labels" . | nindent 4 }}
+spec:
+  {{- if not .Values.hpa.enabled }}
+  replicas: {{ .Values.replicaCount }}
+  {{- end }}
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      {{- include "neuroops.selectorLabels" . | nindent 6 }}
+  template:
+    {{- include "neuroops.podTemplate" . | nindent 4 }}
+  strategy:
+    canary:
+      # Analysis runs in the background from the first step; one failed
+      # measurement aborts the rollout and scales the canary back to zero.
+      analysis:
+        templates:
+          - templateName: {{ include "neuroops.name" . }}-error-ratio
+        startingStep: 1
+        args:
+          - name: canary-hash
+            valueFrom:
+              podTemplateHashValue: Latest
+          - name: namespace
+            value: {{ .Release.Namespace }}
+      steps:
+        {{- toYaml .Values.rollout.steps | nindent 8 }}
+{{- end }}

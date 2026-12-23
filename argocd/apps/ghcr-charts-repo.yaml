@@ -1,0 +1,16 @@
+# Lets Argo CD pull Helm charts published as OCI artifacts on GHCR (public,
+# so no credentials). Used by the neuroops-operator application.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ghcr-charts
+  namespace: argocd
+  labels:
+    argocd.argoproj.io/secret-type: repository
+  annotations:
+    argocd.argoproj.io/sync-wave: "-3"
+stringData:
+  type: helm
+  name: ghcr-charts
+  url: ghcr.io/samybaouche/charts
+  enableOCI: "true"

@@ -24,6 +24,20 @@ jobs:
       - name: Test Go API
         working-directory: examples/demo-app
         run: go test -race ./...
+      - uses: azure/setup-helm@v4
+      - name: Render the demo chart for staging and prod
+        run: |
+          apis="--api-versions argoproj.io/v1alpha1/Rollout --api-versions monitoring.coreos.com/v1/ServiceMonitor"
+          apis="$apis --api-versions external-secrets.io/v1/ExternalSecret --api-versions monitoring.coreos.com/v1/PrometheusRule"
+          for env in staging prod; do
+            echo "::group::$env"
+            helm lint charts/demo-app -f charts/demo-app/values-$env.yaml
+            helm template neuroops charts/demo-app -n demo -f charts/demo-app/values-$env.yaml $apis > /tmp/$env.yaml
+            grep -E '^kind:' /tmp/$env.yaml | sort | uniq -c
+            echo "::endgroup::"
+          done
+          grep -q '^kind: Rollout' /tmp/prod.yaml
+          grep -q '^kind: Deployment' /tmp/staging.yaml && ! grep -q '^kind: Rollout' /tmp/staging.yaml
 
   build:
     # One native runner per architecture: the arm64 build used to take about
@@ -137,15 +151,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-      - name: Bump image in values.yaml
-        run: |
-          yq -i '.image.repository = "${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/${{ env.ECR_REPOSITORY }}"' charts/demo-app/values.yaml
-          yq -i '.image.tag = "${{ github.sha }}"' charts/demo-app/values.yaml
+      - name: Deploy to staging (prod only moves through a promotion PR)
+        run: yq -i '.image.tag = "${{ github.sha }}"' charts/demo-app/values-staging.yaml
       - name: Commit and push
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git add charts/demo-app/values.yaml
+          git add charts/demo-app/values-staging.yaml
           git diff --cached --quiet && exit 0
-          git commit -m "chore(gitops): deploy ${GITHUB_SHA::7} [skip ci]"
+          git commit -m "chore(gitops): deploy ${GITHUB_SHA::7} to staging [skip ci]"
           git push origin HEAD:main

@@ -1,0 +1,53 @@
+name: Promote to production
+
+# Promotion = a pull request that sets the prod image tag to what staging
+# runs. The job waits for approval of the "production" GitHub Environment
+# (Settings > Environments > production > Required reviewers), then opens
+# the PR. Merging it starts the canary in prod; Argo Rollouts rolls it back
+# on its own if the error ratio goes up.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Image tag to promote (empty = what staging runs now)
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Open the promotion pull request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          tag=${INPUT_TAG:-$(yq '.image.tag' charts/demo-app/values-staging.yaml)}
+          current=$(yq '.image.tag' charts/demo-app/values-prod.yaml)
+          if [ "$tag" = "$current" ]; then
+            echo "prod already runs $tag"; exit 0
+          fi
+          branch="promote/prod-${tag::7}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          yq -i ".image.tag = \"$tag\"" charts/demo-app/values-prod.yaml
+          git commit -am "chore(release): promote ${tag::7} to prod"
+          git push -f origin "$branch"
+          gh pr create --base main --head "$branch" \
+            --title "Promote ${tag::7} to prod" \
+            --body "Approved by @${{ github.actor }} in the production environment (run ${{ github.run_id }}).
+
+          Prod: \`${current::7}\` -> \`${tag::7}\`. Merging starts a canary (20%, 50%, 100%) with automatic rollback on error ratio > 5%.
+
+          Watch it: \`kubectl argo rollouts get rollout neuroops-api -n neuroops --watch\`"

@@ -1,0 +1,41 @@
+{{- if .Values.loadgen.enabled }}
+# Steady synthetic traffic, so SLOs and canary analysis have requests to
+# measure even when nobody is using the demo.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "neuroops.name" . }}-loadgen
+  labels:
+    app: {{ include "neuroops.name" . }}-loadgen
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ include "neuroops.name" . }}-loadgen
+  template:
+    metadata:
+      labels:
+        app: {{ include "neuroops.name" . }}-loadgen
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: loadgen
+          image: {{ .Values.loadgen.image }}
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              while true; do
+                curl -s -o /dev/null --max-time 2 http://neuroops-service:{{ .Values.service.port }}/
+                sleep {{ .Values.loadgen.intervalSeconds }}
+              done
+          resources:
+            requests: { cpu: 5m, memory: 8Mi }
+            limits: { memory: 32Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+{{- end }}

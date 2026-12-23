@@ -1,3 +1,4 @@
+{{- if not .Values.rollout.enabled }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -12,33 +13,5 @@ spec:
     matchLabels:
       {{- include "neuroops.selectorLabels" . | nindent 6 }}
   template:
-    metadata:
-      labels:
-        {{- include "neuroops.labels" . | nindent 8 }}
-    spec:
-      {{- with .Values.imagePullSecrets }}
-      imagePullSecrets:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
-      containers:
-        - name: {{ include "neuroops.name" . }}
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
-          imagePullPolicy: {{ .Values.image.pullPolicy }}
-          ports:
-            - name: http
-              containerPort: {{ .Values.containerPort }}
-          env:
-            - name: OTEL_SERVICE_NAME
-              value: {{ include "neuroops.name" . }}
-            - name: OOM_ENDPOINT_ENABLED
-              value: {{ .Values.oomEndpoint.enabled | quote }}
-            {{- if .Values.tracing.enabled }}
-            - name: OTEL_EXPORTER_OTLP_ENDPOINT
-              value: {{ .Values.tracing.otlpEndpoint | quote }}
-            {{- end }}
-          resources:
-            {{- toYaml .Values.resources | nindent 12 }}
-          livenessProbe:
-            {{- toYaml .Values.livenessProbe | nindent 12 }}
-          readinessProbe:
-            {{- toYaml .Values.readinessProbe | nindent 12 }}
+    {{- include "neuroops.podTemplate" . | nindent 4 }}
+{{- end }}
