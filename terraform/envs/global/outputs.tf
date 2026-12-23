@@ -11,3 +11,7 @@ output "plan_role_arn" {
   description = "Set as the GitHub variable AWS_PLAN_ROLE_ARN"
   value       = module.github_oidc.plan_role_arn
 }
+
+output "secret_names" {
+  value = keys(aws_secretsmanager_secret.app)
+}

@@ -81,26 +81,26 @@ slo:
   latencyP99Seconds: 0.2
 alerting:
   slack:
-    # The slack-webhook Secret is synced from Vault (kv/neuroops/slack, key "url");
-    # store the webhook with: SLACK_WEBHOOK_URL=... ./vault/setup.sh
+    # The slack-webhook Secret comes from AWS Secrets Manager
+    # (neuroops/slack-webhook) through External Secrets; see externalSecrets.
     enabled: true
     channel: "#neuroops-alerts"
     webhookSecret:
       name: slack-webhook
       key: url
-# Vault is the source of truth for secrets: the Vault Secrets Operator syncs
-# each KV path below into a Kubernetes Secret of the same name and refreshes it
-# on change. Renders only when the VSO CRDs exist (vault/setup.sh installs them).
-vault:
+# AWS Secrets Manager is the source of truth for secrets: External Secrets
+# copies each remote key into a Kubernetes Secret and refreshes it. Renders
+# only when the External Secrets CRDs exist (installed by Argo CD on EKS).
+# Without them (e.g. minikube), create the Secret by hand:
+#   kubectl create secret generic slack-webhook -n neuroops --from-literal=url=...
+externalSecrets:
   enabled: true
-  address: http://vault.vault.svc.cluster.local:8200
-  role: neuroops
-  serviceAccount: neuroops-vault
-  kvMount: kv
-  refreshAfter: 30s
+  store: aws-secrets-manager
+  refreshInterval: 1h
   secrets:
     - name: slack-webhook
-      path: neuroops/slack
+      key: url
+      remoteKey: neuroops/slack-webhook
 # Grafana dashboard ConfigMap picked up by the kube-prometheus-stack sidecar.
 dashboard:
   enabled: true

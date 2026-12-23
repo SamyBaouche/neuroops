@@ -1,0 +1,29 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: demo-app
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/SamyBaouche/neuroops.git
+    targetRevision: main
+    path: charts/demo-app
+    helm:
+      releaseName: neuroops
+      # values.yaml lists the minikube pull secret (awsecr-cred). On EKS it
+      # does not exist: the kubelet logs a warning and pulls with the node
+      # IAM role, so the same Application works on both clusters.
+      valueFiles:
+        - values.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: neuroops
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

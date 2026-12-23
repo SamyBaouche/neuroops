@@ -17,3 +17,9 @@ variable "admin_cidrs" {
     error_message = "Give at least one CIDR, e.g. your public IP with /32."
   }
 }
+
+variable "gitops_revision" {
+  description = "Git branch or tag Argo CD follows"
+  type        = string
+  default     = "main"
+}

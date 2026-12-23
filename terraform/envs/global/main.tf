@@ -128,3 +128,18 @@ module "github_oidc" {
   ecr_repository_arn = aws_ecr_repository.neuroops.arn
   state_bucket       = "neuroops-tfstate-${data.aws_caller_identity.current.account_id}"
 }
+
+# --- Secrets (#25) ----------------------------------------------------------
+
+# Containers only: the values are set with the AWS CLI (make secrets), so
+# they never appear in Terraform code or state. External Secrets copies them
+# into the cluster. 0.40 USD per secret per month.
+resource "aws_secretsmanager_secret" "app" {
+  for_each = {
+    "neuroops/slack-webhook" = "Slack incoming webhook URL for NeuroOps and Alertmanager"
+    "neuroops/github-token"  = "GitHub token NeuroOps uses to open pull requests (pr mode)"
+  }
+  name                    = each.key
+  description             = each.value
+  recovery_window_in_days = 7
+}

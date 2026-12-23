@@ -1,23 +1,20 @@
+# Root of the App of Apps. On EKS, Terraform creates it (terraform/modules/argocd).
+# On another cluster with Argo CD: kubectl apply -f argocd/root.yaml
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: neuroops
+  name: root
   namespace: argocd
 spec:
   project: default
   source:
     repoURL: https://github.com/SamyBaouche/neuroops.git
     targetRevision: main
-    path: charts/demo-app
-    helm:
-      valueFiles:
-        - values.yaml
+    path: argocd/apps
   destination:
     server: https://kubernetes.default.svc
-    namespace: neuroops
+    namespace: argocd
   syncPolicy:
     automated:
       prune: true
       selfHeal: true
-    syncOptions:
-      - CreateNamespace=true

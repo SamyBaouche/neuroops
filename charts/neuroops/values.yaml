@@ -37,6 +37,15 @@ slack:
   secretName: neuroops-slack
   secretKey: webhook-url
 
+# Fill the two Secrets above from AWS Secrets Manager with External Secrets
+# (needs a ClusterSecretStore, e.g. argocd/platform/secret-store).
+externalSecrets:
+  enabled: false
+  store: aws-secrets-manager
+  refreshInterval: 1h
+  githubTokenKey: neuroops/github-token
+  slackWebhookKey: neuroops/slack-webhook
+
 # A default RemediationPolicy, created with the chart. dry-run only reports
 # (Kubernetes events, optional Slack). For pr mode, create a Secret with a
 # GitHub token in the release namespace and set gitops below.

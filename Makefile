@@ -148,19 +148,29 @@ tf-global: ## Budget alerts, ECR and GitHub OIDC roles (BUDGET_EMAIL=you@example
 	$(TF) -chdir=terraform/envs/global init -backend-config=bucket=$(TF_STATE_BUCKET)
 	$(TF) -chdir=terraform/envs/global apply -var budget_email=$(BUDGET_EMAIL)
 
+# If the kill switch deleted the cluster, Terraform state still lists the
+# Helm releases and cannot reach them: forget them, the cluster is gone anyway.
+define forget_helm_if_cluster_gone
+	@aws eks describe-cluster --name $(DEMO_CLUSTER) --region $(AWS_REGION) >/dev/null 2>&1 || \
+		$(TF) -chdir=terraform/envs/demo state rm module.argocd >/dev/null 2>&1 || true
+endef
+
 .PHONY: up
-up: ## Create the demo VPC + EKS cluster (about 0.14 USD/h), then write the kubeconfig.
+up: ## Create the demo VPC + EKS cluster + Argo CD (about 0.14 USD/h), then write the kubeconfig.
 	$(TF) -chdir=terraform/envs/demo init -backend-config=bucket=$(TF_STATE_BUCKET)
+	$(forget_helm_if_cluster_gone)
 	@MYIP=$$(curl -fsS https://checkip.amazonaws.com) && echo "API access limited to $$MYIP/32" && \
 		start=$$(date +%s) && \
 		$(TF) -chdir=terraform/envs/demo apply -auto-approve -var 'admin_cidrs=["'$$MYIP'/32"]' && \
 		echo "make up took $$(( $$(date +%s) - start ))s"
 	$(MAKE) kubeconfig
 	kubectl get nodes -o wide
+	@echo "Argo CD is syncing the platform from Git (about 5 min): make gitops-status"
 
 .PHONY: down
 down: ## Destroy the demo cluster: nothing billable left.
 	$(TF) -chdir=terraform/envs/demo init -backend-config=bucket=$(TF_STATE_BUCKET)
+	$(forget_helm_if_cluster_gone)
 	@start=$$(date +%s) && \
 		$(TF) -chdir=terraform/envs/demo destroy -auto-approve -var 'admin_cidrs=["0.0.0.0/32"]' && \
 		echo "make down took $$(( $$(date +%s) - start ))s"
@@ -168,6 +178,36 @@ down: ## Destroy the demo cluster: nothing billable left.
 .PHONY: kubeconfig
 kubeconfig: ## Point kubectl at the demo EKS cluster.
 	aws eks update-kubeconfig --name $(DEMO_CLUSTER) --region $(AWS_REGION) --alias $(DEMO_CLUSTER)
+
+.PHONY: local-gitops
+local-gitops: ## Minikube with Argo CD: sync the monitoring stack and the demo app (no AWS, no External Secrets).
+	-kubectl delete application neuroops -n argocd --ignore-not-found
+	kubectl apply -n argocd -f argocd/apps/kube-prometheus-stack.yaml -f argocd/apps/loki.yaml \
+		-f argocd/apps/tempo.yaml -f argocd/apps/alloy.yaml -f argocd/apps/demo-app.yaml
+	@echo "Slack webhook on minikube: kubectl create secret generic slack-webhook -n neuroops --from-literal=url=..."
+
+.PHONY: gitops-status
+gitops-status: ## Show every Argo CD application with its sync and health status.
+	kubectl get applications -n argocd -o custom-columns=APP:.metadata.name,WAVE:.metadata.annotations.argocd\.argoproj\.io/sync-wave,SYNC:.status.sync.status,HEALTH:.status.health.status
+
+.PHONY: argocd
+argocd: ## Open the Argo CD UI on http://localhost:8081 and print the admin password.
+	@echo "user: admin   password: $$(kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d)"
+	kubectl -n argocd port-forward svc/argocd-server 8081:80
+
+.PHONY: grafana
+grafana: ## Open Grafana on http://localhost:3000 (admin password printed).
+	@echo "user: admin   password: $$(kubectl -n monitoring get secret neuroops-monitoring-grafana -o jsonpath='{.data.admin-password}' | base64 -d)"
+	kubectl -n monitoring port-forward svc/neuroops-monitoring-grafana 3000:80
+
+.PHONY: secrets
+secrets: ## Store the Slack webhook and GitHub token in AWS Secrets Manager (typed, never in shell history).
+	@for id in neuroops/slack-webhook neuroops/github-token; do \
+		printf "%s (empty to skip): " "$$id"; read -rs value; echo; \
+		if [ -n "$$value" ]; then \
+			aws secretsmanager put-secret-value --secret-id "$$id" --secret-string "$$value" --no-cli-pager >/dev/null && echo "  stored $$id"; \
+		fi; \
+	done
 
 .PHONY: panic
 panic: ## Kill switch now: delete the demo cluster from AWS, even without Terraform.
