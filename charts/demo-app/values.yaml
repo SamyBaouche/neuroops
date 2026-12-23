@@ -5,7 +5,7 @@
 nameOverride: ""
 image:
   repository: 554448410739.dkr.ecr.us-east-1.amazonaws.com/neuroops
-  tag: e976a190db77ad42b8d722e0bba6c07d1cb166de
+  tag: 482a503f3871748b8ff54316572f481298d8dbf4
   pullPolicy: IfNotPresent
 # Needed to pull from private ECR (e.g. the Secret created by the minikube
 # registry-creds addon). Leave empty when using a local image.
