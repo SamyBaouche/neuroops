@@ -83,6 +83,10 @@ flowchart LR
 
 Prometheus, Loki, Tempo, and Grafana still run in the cluster. Alertmanager posts to Slack. The webhook comes from AWS Secrets Manager through External Secrets.
 
+## Delivery and supply chain
+
+Releases are tags: `make release VERSION=v0.9.0` builds multi-arch images on native arm64 runners, scans them with Trivy, signs them with cosign keyless, attests an SBOM and publishes the Helm chart to `oci://ghcr.io/samybaouche/charts/neuroops`. Kyverno only admits images signed by this repository's workflows. Terraform pull requests get a plan and a tfguard review as a comment. A small exporter turns the pipeline history into the four DORA metrics in Grafana. Details: [docs/delivery.md](docs/delivery.md).
+
 ## GitOps delivery (verified)
 
 A push to `main` is the deploy:
@@ -202,7 +206,8 @@ charts/demo-app/            Helm chart for the demo app
 cli-go/                     terminal CLI
 monitoring/                 values for Prometheus, Grafana, Loki, Tempo, Alloy (deployed by Argo CD)
 terraform/                  AWS: state, OIDC, budget + kill switch, VPC, EKS, Argo CD bootstrap
-argocd/                     App of Apps: root, apps/ (External Secrets, monitoring, demo app), platform/
+argocd/                     App of Apps: root, apps/ (External Secrets, Kyverno, monitoring, demo app, DORA), platform/
+cmd/dora-exporter/          DORA metrics exporter (GitHub Actions runs to Prometheus)
 docs/images/                screenshots
 ```
 
