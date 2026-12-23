@@ -9,7 +9,7 @@ metadata:
   annotations:
     policies.kyverno.io/title: Verify NeuroOps image signatures
     policies.kyverno.io/description: >-
-      Rejects pods in neuroops, neuroops-system and dora whose images are not
+      Rejects pods in neuroops, neuroops-staging, neuroops-system and dora whose images are not
       signed by the release (GHCR) or delivery (ECR) workflow of
       SamyBaouche/neuroops.
     # Check Pods only: rewriting Deployments would fight Argo CD self-heal.
@@ -23,7 +23,7 @@ spec:
         any:
           - resources:
               kinds: [Pod]
-              namespaces: [neuroops, neuroops-system, dora]
+              namespaces: [neuroops, neuroops-staging, neuroops-system, dora]
       verifyImages:
         - imageReferences: ["ghcr.io/samybaouche/*"]
           failureAction: Enforce
@@ -41,7 +41,7 @@ spec:
         any:
           - resources:
               kinds: [Pod]
-              namespaces: [neuroops]
+              namespaces: [neuroops, neuroops-staging]
       verifyImages:
         - imageReferences: ["*.dkr.ecr.*.amazonaws.com/neuroops*"]
           failureAction: Enforce

@@ -9,6 +9,9 @@ metadata:
     {{- toYaml . | nindent 4 }}
     {{- end }}
 spec:
+  # Lets the canary analysis tell canary pods from stable ones.
+  podTargetLabels:
+    - rollouts-pod-template-hash
   selector:
     matchLabels:
       {{- include "neuroops.selectorLabels" . | nindent 6 }}

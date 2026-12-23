@@ -6,9 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math/rand/v2"
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -57,6 +59,19 @@ var allocateUntilOOM = func() {
 		memoryHog = append(memoryHog, b)
 		time.Sleep(50 * time.Millisecond)
 	}
+}
+
+// errorRate is the share of GET / requests answered with 500 (ERROR_RATE,
+// from 0 to 1). It simulates a bad release: probes stay green, so only a
+// canary analysis on the error ratio catches it.
+var errorRate = parseRate(os.Getenv("ERROR_RATE"))
+
+func parseRate(s string) float64 {
+	v, err := strconv.ParseFloat(s, 64)
+	if err != nil || v < 0 {
+		return 0
+	}
+	return min(v, 1)
 }
 
 // registry holds every metric exposed on /metrics.
@@ -241,6 +256,10 @@ func withLogging(route string, next http.Handler) http.Handler {
 func homeHandler(w http.ResponseWriter, r *http.Request) {
 	if isFailing.Load() {
 		http.Error(w, "service unhealthy", http.StatusServiceUnavailable)
+		return
+	}
+	if errorRate > 0 && rand.Float64() < errorRate {
+		http.Error(w, "bad release", http.StatusInternalServerError)
 		return
 	}
 	fmt.Fprintln(w, "NeuroOps is running (deployed by Argo CD)")

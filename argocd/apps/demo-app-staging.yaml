@@ -1,7 +1,8 @@
+# NeuroOps watches this namespace (label below) and remediates in pr mode.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: demo-app
+  name: demo-app-staging
   namespace: argocd
   annotations:
     argocd.argoproj.io/sync-wave: "1"
@@ -13,17 +14,18 @@ spec:
     path: charts/demo-app
     helm:
       releaseName: neuroops
-      # values.yaml lists the minikube pull secret (awsecr-cred). On EKS it
-      # does not exist: the kubelet logs a warning and pulls with the node
-      # IAM role, so the same Application works on both clusters.
       valueFiles:
         - values.yaml
+        - values-staging.yaml
   destination:
     server: https://kubernetes.default.svc
-    namespace: neuroops
+    namespace: neuroops-staging
   syncPolicy:
     automated:
       prune: true
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
+    managedNamespaceMetadata:
+      labels:
+        neuroops.io/enabled: "true"

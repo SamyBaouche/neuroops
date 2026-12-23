@@ -1,0 +1,31 @@
+{{- if .Values.rollout.enabled }}
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: {{ include "neuroops.name" . }}-error-ratio
+  labels:
+    {{- include "neuroops.labels" . | nindent 4 }}
+spec:
+  args:
+    - name: canary-hash
+    - name: namespace
+  metrics:
+    # Share of GET / requests answered with 5xx by the canary pods only
+    # (ServiceMonitor copies the rollouts-pod-template-hash pod label).
+    - name: error-ratio
+      interval: {{ .Values.rollout.analysis.interval }}
+      # Wait for a few scrapes of the new pods before the first measurement.
+      initialDelay: {{ .Values.rollout.analysis.initialDelay }}
+      count: {{ .Values.rollout.analysis.count }}
+      failureLimit: 0
+      successCondition: result[0] <= {{ .Values.rollout.analysis.maxErrorRatio }}
+      provider:
+        prometheus:
+          address: {{ .Values.rollout.analysis.prometheusAddress }}
+          query: |
+            (
+              sum(rate(neuroops_http_requests_total{namespace="{{ "{{" }}args.namespace{{ "}}" }}", route="/", code=~"5..", rollouts_pod_template_hash="{{ "{{" }}args.canary-hash{{ "}}" }}"}[1m]))
+              /
+              sum(rate(neuroops_http_requests_total{namespace="{{ "{{" }}args.namespace{{ "}}" }}", route="/", rollouts_pod_template_hash="{{ "{{" }}args.canary-hash{{ "}}" }}"}[1m]))
+            ) or vector(0)
+{{- end }}

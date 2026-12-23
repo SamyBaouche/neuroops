@@ -1,0 +1,15 @@
+# Production overlay (Argo CD app demo-app-prod, namespace neuroops).
+# image.tag only changes through a promotion PR (make promote / promote.yml),
+# opened after approval of the "production" GitHub Environment. Every new
+# version goes out as a canary and is rolled back automatically if its error
+# ratio goes over rollout.analysis.maxErrorRatio.
+image:
+  tag: 482a503f3871748b8ff54316572f481298d8dbf4
+imagePullSecrets: []
+rollout:
+  enabled: true
+hpa:
+  minReplicas: 4
+  maxReplicas: 8
+loadgen:
+  enabled: true

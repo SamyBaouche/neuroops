@@ -183,8 +183,8 @@ kubeconfig: ## Point kubectl at the demo EKS cluster.
 local-gitops: ## Minikube with Argo CD: sync the monitoring stack and the demo app (no AWS, no External Secrets).
 	-kubectl delete application neuroops -n argocd --ignore-not-found
 	kubectl apply -n argocd -f argocd/apps/kube-prometheus-stack.yaml -f argocd/apps/loki.yaml \
-		-f argocd/apps/tempo.yaml -f argocd/apps/alloy.yaml -f argocd/apps/demo-app.yaml
-	@echo "Slack webhook on minikube: kubectl create secret generic slack-webhook -n neuroops --from-literal=url=..."
+		-f argocd/apps/tempo.yaml -f argocd/apps/alloy.yaml -f argocd/apps/demo-app-staging.yaml
+	@echo "Slack webhook on minikube: kubectl create secret generic slack-webhook -n neuroops-staging --from-literal=url=..."
 
 .PHONY: release
 release: ## Tag and push a release: make release VERSION=v0.9.0 (release.yml builds, signs and publishes).
@@ -196,6 +196,19 @@ release: ## Tag and push a release: make release VERSION=v0.9.0 (release.yml bui
 .PHONY: dora-run
 dora-run: ## Run the DORA exporter locally on :9101 (GITHUB_TOKEN optional, raises the API rate limit).
 	go run ./cmd/dora-exporter
+
+.PHONY: promote
+promote: ## Promote what staging runs to prod (asks for approval in GitHub, then opens the PR). TAG=<sha> to pick one.
+	gh workflow run promote.yml -f tag="$(TAG)"
+	@echo "Approve it: https://github.com/SamyBaouche/neuroops/actions/workflows/promote.yml"
+
+.PHONY: rollout
+rollout: ## Watch the prod canary (kubectl argo rollouts plugin if installed).
+	@if kubectl argo rollouts version >/dev/null 2>&1; then \
+		kubectl argo rollouts get rollout neuroops-api -n neuroops --watch; \
+	else \
+		kubectl get rollout,analysisrun -n neuroops -w; \
+	fi
 
 .PHONY: gitops-status
 gitops-status: ## Show every Argo CD application with its sync and health status.

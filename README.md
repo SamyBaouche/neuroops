@@ -71,7 +71,7 @@ flowchart LR
   push[git push] --> test[GitHub Actions<br/>go test -race]
   test --> image[buildx<br/>linux/amd64 + linux/arm64]
   image --> ecr[ECR neuroops<br/>SHA + latest]
-  test --> bump[gitops-update<br/>yq values.yaml]
+  test --> bump[gitops-update<br/>yq values-staging.yaml]
   bump --> commit["commit [skip ci]"]
   commit --> argo[Argo CD<br/>auto-sync, prune, selfHeal]
   ecr --> pods[Minikube pods]
@@ -87,13 +87,15 @@ Prometheus, Loki, Tempo, and Grafana still run in the cluster. Alertmanager post
 
 Releases are tags: `make release VERSION=v0.9.0` builds multi-arch images on native arm64 runners, scans them with Trivy, signs them with cosign keyless, attests an SBOM and publishes the Helm chart to `oci://ghcr.io/samybaouche/charts/neuroops`. Kyverno only admits images signed by this repository's workflows. Terraform pull requests get a plan and a tfguard review as a comment. A small exporter turns the pipeline history into the four DORA metrics in Grafana. Details: [docs/delivery.md](docs/delivery.md).
 
+Two environments: every merge reaches **staging** on its own; **prod** only moves through an approved promotion PR (`make promote`) and goes out as an Argo Rollouts canary that rolls itself back when the error ratio rises. Details: [docs/environments.md](docs/environments.md).
+
 ## GitOps delivery (verified)
 
 A push to `main` is the deploy:
 
 1. GitHub Actions runs `go test -race`.
 2. `docker buildx` builds `linux/amd64` and `linux/arm64` and pushes both the commit SHA and `latest` to ECR repository `neuroops` (from `main` only; pull requests just build).
-3. The `gitops-update` job uses `yq` to set `image.repository` and `image.tag` in `charts/demo-app/values.yaml`, then commits `chore(gitops): deploy <sha> [skip ci]`.
+3. The `gitops-update` job uses `yq` to set `image.tag` in `charts/demo-app/values-staging.yaml` (prod moves by promotion PR), then commits `chore(gitops): deploy <sha> [skip ci]`.
 4. Argo CD (App of Apps, `argocd/apps/`) syncs that commit on its own (`automated`, `prune`, `selfHeal`). On EKS, Terraform installs Argo CD and the root app; see [argocd/README.md](argocd/README.md).
 
 I checked this end to end. A commit that changed the root message was running in the pods. The image tag was the commit SHA `346bc1e`. I did not run `kubectl` or `helm` for that deploy. Commit to pods took about 10 minutes: CI about 8 minutes, mostly the arm64 build under QEMU, then Argo CD, which polls Git every 3 minutes.

@@ -102,3 +102,25 @@ func TestOOMEndpointStartsAllocationOnce(t *testing.T) {
 	default:
 	}
 }
+
+func TestErrorRateBreaksTrafficNotProbes(t *testing.T) {
+	errorRate = 1
+	t.Cleanup(func() { errorRate = 0 })
+	h := newMux()
+	if code := get(t, h, "/").Code; code != http.StatusInternalServerError {
+		t.Errorf("GET / = %d, want 500", code)
+	}
+	for _, path := range []string{"/health", "/ready"} {
+		if code := get(t, h, path).Code; code != http.StatusOK {
+			t.Errorf("GET %s = %d, want 200", path, code)
+		}
+	}
+}
+
+func TestParseRate(t *testing.T) {
+	for in, want := range map[string]float64{"": 0, "x": 0, "-1": 0, "0.25": 0.25, "3": 1} {
+		if got := parseRate(in); got != want {
+			t.Errorf("parseRate(%q) = %v, want %v", in, got, want)
+		}
+	}
+}

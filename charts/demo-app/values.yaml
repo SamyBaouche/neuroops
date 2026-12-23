@@ -104,3 +104,27 @@ externalSecrets:
 # Grafana dashboard ConfigMap picked up by the kube-prometheus-stack sidecar.
 dashboard:
   enabled: true
+# Extra container environment variables, e.g. ERROR_RATE to simulate a bad
+# release (a share of GET / answered with 500 while probes stay green).
+extraEnv: []
+# Argo Rollouts canary instead of a Deployment (needs the Argo Rollouts CRDs).
+rollout:
+  enabled: false
+  steps:
+    - setWeight: 20
+    - pause: { duration: 90s }
+    - setWeight: 50
+    - pause: { duration: 90s }
+    - setWeight: 100
+  analysis:
+    prometheusAddress: http://neuroops-monitoring-kube-prom-prometheus.monitoring.svc:9090
+    interval: 30s
+    initialDelay: 45s
+    count: 8
+    # Abort if more than 5% of the canary's requests fail.
+    maxErrorRatio: 0.05
+# In-cluster synthetic traffic for SLOs and canary analysis.
+loadgen:
+  enabled: false
+  image: curlimages/curl:8.11.1
+  intervalSeconds: 0.2

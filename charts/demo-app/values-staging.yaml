@@ -1,0 +1,16 @@
+# Staging overlay (Argo CD app demo-app-staging, namespace neuroops-staging).
+# CI writes image.tag here on every merge to main: staging always runs the
+# latest build. NeuroOps watches this namespace and may open PRs on this file.
+image:
+  tag: 482a503f3871748b8ff54316572f481298d8dbf4
+# EKS nodes pull from ECR with their IAM role.
+imagePullSecrets: []
+hpa:
+  minReplicas: 1
+  maxReplicas: 3
+alerting:
+  slack:
+    channel: "#neuroops-staging"
+loadgen:
+  enabled: true
+  intervalSeconds: 1
