@@ -90,7 +90,7 @@ jobs:
           digest=$(docker buildx imagetools inspect "$IMAGE:$version" --format '{{json .Manifest}}' | jq -r .digest)
           echo "ref=$IMAGE@$digest" >> "$GITHUB_OUTPUT"
       - name: Trivy (fails on fixable HIGH/CRITICAL)
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ steps.manifest.outputs.ref }}
           severity: HIGH,CRITICAL
