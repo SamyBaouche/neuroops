@@ -4,8 +4,8 @@
 # Resource names stay "neuroops-api" (see templates/_helpers.tpl).
 nameOverride: ""
 image:
-  repository: 554448410739.dkr.ecr.us-east-1.amazonaws.com/kubepulse-aws
-  tag: de882fc1782d3552b57bbc04004bec4b27e72ebe
+  repository: 554448410739.dkr.ecr.us-east-1.amazonaws.com/neuroops
+  tag: c5d9c9b870ac1aa527fb40724e685acc0c439522
   pullPolicy: IfNotPresent
 # Needed to pull from private ECR (e.g. the Secret created by the minikube
 # registry-creds addon). Leave empty when using a local image.
