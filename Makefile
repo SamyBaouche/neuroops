@@ -186,6 +186,17 @@ local-gitops: ## Minikube with Argo CD: sync the monitoring stack and the demo a
 		-f argocd/apps/tempo.yaml -f argocd/apps/alloy.yaml -f argocd/apps/demo-app.yaml
 	@echo "Slack webhook on minikube: kubectl create secret generic slack-webhook -n neuroops --from-literal=url=..."
 
+.PHONY: release
+release: ## Tag and push a release: make release VERSION=v0.9.0 (release.yml builds, signs and publishes).
+	@test -n "$(VERSION)" || { echo "usage: make release VERSION=v0.9.0"; exit 1; }
+	@echo "$(VERSION)" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$$' || { echo "VERSION must look like v0.9.0"; exit 1; }
+	git tag -a "$(VERSION)" -m "NeuroOps $(VERSION)"
+	git push origin "$(VERSION)"
+
+.PHONY: dora-run
+dora-run: ## Run the DORA exporter locally on :9101 (GITHUB_TOKEN optional, raises the API rate limit).
+	go run ./cmd/dora-exporter
+
 .PHONY: gitops-status
 gitops-status: ## Show every Argo CD application with its sync and health status.
 	kubectl get applications -n argocd -o custom-columns=APP:.metadata.name,WAVE:.metadata.annotations.argocd\.argoproj\.io/sync-wave,SYNC:.status.sync.status,HEALTH:.status.health.status

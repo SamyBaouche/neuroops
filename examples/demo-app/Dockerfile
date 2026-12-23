@@ -7,14 +7,17 @@ RUN go mod download
 
 COPY *.go ./
 
-RUN CGO_ENABLED=0 go build -o neuroops .
+RUN CGO_ENABLED=0 go build -trimpath -o neuroops .
 
-FROM alpine:latest
+# Distroless: no shell, no package manager, nothing for Trivy to flag
+# (alpine:latest brought OS packages with fixable CVEs).
+FROM gcr.io/distroless/static-debian12:nonroot
 
 WORKDIR /app
 
 COPY --from=builder /app/neuroops .
 
 EXPOSE 8080
+USER 65532:65532
 
-CMD ["./neuroops"]
+ENTRYPOINT ["/app/neuroops"]

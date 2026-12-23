@@ -38,7 +38,9 @@ for i in $(seq 1 "$COUNT"); do
   before=$(kubectl get pod "$pod" -n "$NAMESPACE" -o jsonpath='{.status.containerStatuses[0].restartCount}')
   injected_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   start=$(now)
-  kubectl exec -n "$NAMESPACE" "$pod" -- wget -q -O /dev/null http://localhost:8080/fail 2>/dev/null || true
+  # The image is distroless (no shell, no wget): call /fail through the API
+  # server's pod proxy instead of exec.
+  kubectl get --raw "/api/v1/namespaces/$NAMESPACE/pods/$pod:8080/proxy/fail" >/dev/null 2>&1 || true
 
   restart_s=""
   ready_s=""

@@ -1,0 +1,59 @@
+# Only images built and signed by this repository's pipelines may run in the
+# NeuroOps namespaces. Signatures are cosign keyless: the "key" is the GitHub
+# Actions workflow identity recorded in the Sigstore transparency log, so
+# there is no private key to leak or rotate.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: verify-neuroops-images
+  annotations:
+    policies.kyverno.io/title: Verify NeuroOps image signatures
+    policies.kyverno.io/description: >-
+      Rejects pods in neuroops, neuroops-system and dora whose images are not
+      signed by the release (GHCR) or delivery (ECR) workflow of
+      SamyBaouche/neuroops.
+    # Check Pods only: rewriting Deployments would fight Argo CD self-heal.
+    pod-policies.kyverno.io/autogen-controllers: none
+spec:
+  background: false
+  webhookTimeoutSeconds: 15
+  rules:
+    - name: release-images
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaces: [neuroops, neuroops-system, dora]
+      verifyImages:
+        - imageReferences: ["ghcr.io/samybaouche/*"]
+          failureAction: Enforce
+          mutateDigest: false
+          verifyDigest: false
+          attestors:
+            - entries:
+                - keyless:
+                    issuer: https://token.actions.githubusercontent.com
+                    subjectRegExp: ^https://github\.com/SamyBaouche/neuroops/\.github/workflows/release\.yml@refs/tags/v.*$
+                    rekor:
+                      url: https://rekor.sigstore.dev
+    - name: demo-app-images
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaces: [neuroops]
+      verifyImages:
+        - imageReferences: ["*.dkr.ecr.*.amazonaws.com/neuroops*"]
+          failureAction: Enforce
+          mutateDigest: false
+          verifyDigest: false
+          # ECR is private: Kyverno reads it with its Pod Identity role.
+          imageRegistryCredentials:
+            providers: [amazon]
+          attestors:
+            - entries:
+                - keyless:
+                    issuer: https://token.actions.githubusercontent.com
+                    subject: https://github.com/SamyBaouche/neuroops/.github/workflows/ci-cd.yml@refs/heads/main
+                    rekor:
+                      url: https://rekor.sigstore.dev

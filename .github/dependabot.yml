@@ -1,0 +1,22 @@
+# Weekly dependency updates, so Trivy findings get a fix PR on their own.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      k8s: { patterns: ["k8s.io/*", "sigs.k8s.io/*"] }
+      golang-x: { patterns: ["golang.org/x/*"] }
+  - package-ecosystem: gomod
+    directory: /examples/demo-app
+    schedule: { interval: weekly }
+    groups:
+      all: { patterns: ["*"] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      actions: { patterns: ["*"] }
+  - package-ecosystem: docker
+    directories: ["/", "/examples/demo-app", "/cmd/dora-exporter"]
+    schedule: { interval: weekly }
