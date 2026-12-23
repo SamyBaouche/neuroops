@@ -8,6 +8,10 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 6.0"
     }
+    archive = {
+      source  = "hashicorp/archive"
+      version = "~> 2.7"
+    }
   }
   # Bucket passed at init: make tf-global, or
   # terraform init -backend-config=bucket=neuroops-tfstate-<account-id>
@@ -59,6 +63,16 @@ resource "aws_budgets_budget" "monthly" {
     }
   }
 
+  # Kill switch: past this actual spend, delete the demo cluster. Billing data
+  # lags by up to about a day, so this fires well below the credits.
+  notification {
+    comparison_operator       = "GREATER_THAN"
+    threshold                 = var.kill_threshold_usd
+    threshold_type            = "ABSOLUTE_VALUE"
+    notification_type         = "ACTUAL"
+    subscriber_sns_topic_arns = [module.killswitch.sns_topic_arn]
+  }
+
   # Early warning: the forecast says the month will end above the budget.
   notification {
     comparison_operator        = "GREATER_THAN"
@@ -67,6 +81,10 @@ resource "aws_budgets_budget" "monthly" {
     notification_type          = "FORECASTED"
     subscriber_email_addresses = [var.budget_email]
   }
+}
+
+module "killswitch" {
+  source = "../../modules/killswitch"
 }
 
 # --- ECR (#19, #20) ---------------------------------------------------------

@@ -4,10 +4,19 @@ Budget: **60 USD of credits**. Rule: the guardrail exists before any resource.
 
 ## Guardrails
 
-- AWS Budget `neuroops-monthly`: 60 USD, email at 10, 30 and 50 USD actual
+- AWS Budget `neuroops-monthly`: 60 USD, email at 5, 15 and 25 USD actual
   spend, and when the forecast passes 60 USD. Credits are **excluded** from
   the budget on purpose: with them included, spend would show about 0 USD
   while the credits burn.
+- **Kill switch** at 35 USD actual spend: the budget publishes to SNS, which
+  runs the `neuroops-killswitch` Lambda. It deletes every EKS cluster tagged
+  `Lifecycle=ephemeral` (node groups first, then the cluster) and any EC2
+  instance left with that tag. It fires well below 60 USD because AWS billing
+  data lags by up to about a day: by the time the budget sees 35 USD, more
+  may already be spent.
+- **Nightly reaper**: the same Lambda runs every night at 03:00 (Toronto), so
+  a forgotten `make down` costs at most one evening (about 1 USD).
+- `make panic` runs the kill switch right away, even without Terraform.
 - Every resource is tagged `Project=neuroops` (`default_tags`), so Cost
   Explorer can filter by project. Demo resources also carry
   `Lifecycle=ephemeral` for the nightly reaper (v0.9).
@@ -33,7 +42,8 @@ on, the same cluster would cost about 100 USD/month: that is why it is
 ephemeral.
 
 Always-on resources (`envs/global`): budget (2 free per account), ECR
-storage (cents), IAM and the OIDC provider (free), state bucket (cents).
+storage (cents), IAM and the OIDC provider (free), state bucket (cents),
+kill switch Lambda, SNS and schedule (free tier: a few invocations a month).
 
 ## Measured
 

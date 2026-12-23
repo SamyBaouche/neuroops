@@ -17,7 +17,13 @@ variable "budget_usd" {
 variable "alert_thresholds_usd" {
   description = "Actual spend (USD) that triggers an email."
   type        = list(number)
-  default     = [10, 30, 50]
+  default     = [5, 15, 25]
+}
+
+variable "kill_threshold_usd" {
+  description = "Actual spend (USD) that triggers the kill switch. Kept well below the credits because billing data lags."
+  type        = number
+  default     = 35
 }
 
 variable "github_repository" {

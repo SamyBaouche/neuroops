@@ -169,6 +169,11 @@ down: ## Destroy the demo cluster: nothing billable left.
 kubeconfig: ## Point kubectl at the demo EKS cluster.
 	aws eks update-kubeconfig --name $(DEMO_CLUSTER) --region $(AWS_REGION) --alias $(DEMO_CLUSTER)
 
+.PHONY: panic
+panic: ## Kill switch now: delete the demo cluster from AWS, even without Terraform.
+	aws lambda invoke --function-name neuroops-killswitch --invocation-type Event /dev/null
+	@echo "Kill switch started: the demo cluster is being deleted (about 10 min)."
+
 .PHONY: tf-fmt
 tf-fmt: ## Format and validate all Terraform code (no AWS access needed).
 	$(TF) fmt -recursive terraform
