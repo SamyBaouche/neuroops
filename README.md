@@ -6,7 +6,7 @@ A small Go API on Kubernetes that restarts itself when it fails, adds pods when 
 [![Kubernetes](https://img.shields.io/badge/Kubernetes-Minikube-326CE5?logo=kubernetes&logoColor=white)](charts/demo-app)
 [![Helm](https://img.shields.io/badge/Helm-chart-0F1689?logo=helm&logoColor=white)](charts/demo-app/Chart.yaml)
 [![Prometheus](https://img.shields.io/badge/Prometheus-alerts-E6522C?logo=prometheus&logoColor=white)](charts/demo-app/templates/prometheusrule.yaml)
-[![Vault](https://img.shields.io/badge/Vault-secrets-000000?logo=vault&logoColor=FFEC6E)](vault/setup.sh)
+[![External Secrets](https://img.shields.io/badge/External_Secrets-AWS_Secrets_Manager-DD344C?logo=amazonaws)](docs/adr/0002-secrets-manager-external-secrets.md)
 [![CI](https://github.com/SamyBaouche/neuroops/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/SamyBaouche/neuroops/actions/workflows/ci-cd.yml)
 
 Personal project by [Samy Baouche](https://github.com/SamyBaouche). I ran it on Minikube on my Mac (Apple Silicon, Docker driver, 4 CPU, 8 GB), not in production.
@@ -28,7 +28,7 @@ After `/fail`, `/` and `/ready` return 503 and `/health` returns 500. A restart 
 
 Kubernetes checks `/ready` every 1 second. One failure removes the pod from the Service. It checks `/health` every 5 seconds and restarts the container after 2 failures. The Horizontal Pod Autoscaler keeps at least 2 pods and scales to 5 when CPU stays above 50%. Each pod asks for `100m` CPU and is capped at `500m` (`100m` = 0.1 CPU).
 
-Prometheus scrapes `/metrics`. Logs are JSON and go to Loki. Traces go to Tempo when tracing is turned on. Grafana shows all of that. Alertmanager posts to Slack. The Slack webhook is stored in Vault, not in Git.
+Prometheus scrapes `/metrics`. Logs are JSON and go to Loki. Traces go to Tempo when tracing is turned on. Grafana shows all of that. Alertmanager posts to Slack. The Slack webhook is stored in AWS Secrets Manager, not in Git, and External Secrets copies it into the cluster.
 
 There is also a small terminal CLI in `cli-go/` (`health`, `ready`, `load`, `fail`, `tui`). It only calls the API. It does not deploy anything.
 
@@ -78,10 +78,10 @@ flowchart LR
   argo --> pods
   pods --> graf[Prometheus, Loki, Tempo, Grafana]
   pods --> slack[Alertmanager to Slack]
-  vault[Vault] --> pods
+  sm[AWS Secrets Manager] --> eso[External Secrets] --> pods
 ```
 
-Prometheus, Loki, Tempo, and Grafana still run in the cluster. Alertmanager posts to Slack. The webhook comes from Vault.
+Prometheus, Loki, Tempo, and Grafana still run in the cluster. Alertmanager posts to Slack. The webhook comes from AWS Secrets Manager through External Secrets.
 
 ## GitOps delivery (verified)
 
@@ -90,7 +90,7 @@ A push to `main` is the deploy:
 1. GitHub Actions runs `go test -race`.
 2. `docker buildx` builds `linux/amd64` and `linux/arm64` and pushes both the commit SHA and `latest` to ECR repository `neuroops` (from `main` only; pull requests just build).
 3. The `gitops-update` job uses `yq` to set `image.repository` and `image.tag` in `charts/demo-app/values.yaml`, then commits `chore(gitops): deploy <sha> [skip ci]`.
-4. Argo CD (`argocd/application.yaml`) syncs that commit on its own (`automated`, `prune`, `selfHeal`) onto Minikube.
+4. Argo CD (App of Apps, `argocd/apps/`) syncs that commit on its own (`automated`, `prune`, `selfHeal`). On EKS, Terraform installs Argo CD and the root app; see [argocd/README.md](argocd/README.md).
 
 I checked this end to end. A commit that changed the root message was running in the pods. The image tag was the commit SHA `346bc1e`. I did not run `kubectl` or `helm` for that deploy. Commit to pods took about 10 minutes: CI about 8 minutes, mostly the arm64 build under QEMU, then Argo CD, which polls Git every 3 minutes.
 
@@ -147,12 +147,13 @@ minikube image build -t neuroops:local examples/demo-app/
 helm upgrade --install neuroops charts/demo-app -n neuroops --create-namespace \
   -f charts/demo-app/values-local.yaml
 
-./monitoring/install.sh
-helm upgrade neuroops charts/demo-app -n neuroops \
-  -f charts/demo-app/values-local.yaml \
-  --set tracing.enabled=true
+# monitoring stack through Argo CD (needs Argo CD on minikube)
+kubectl apply -n argocd -f argocd/apps/kube-prometheus-stack.yaml -f argocd/apps/loki.yaml \
+  -f argocd/apps/tempo.yaml -f argocd/apps/alloy.yaml
 
-SLACK_WEBHOOK_URL=https://hooks.slack.com/services/XXX ./vault/setup.sh
+# no External Secrets on minikube: create the Slack Secret by hand
+kubectl create secret generic slack-webhook -n neuroops \
+  --from-literal=url=https://hooks.slack.com/services/XXX
 helm upgrade neuroops charts/demo-app -n neuroops \
   -f charts/demo-app/values-local.yaml \
   --set tracing.enabled=true
@@ -180,8 +181,6 @@ kubectl get secret neuroops-monitoring-grafana -n monitoring \
   -o jsonpath="{.data.admin-password}" | base64 -d; echo
 ```
 
-After a reboot Vault is sealed. Run `./vault/setup.sh` again to unseal it. The unseal key is in `vault/.vault-init.json` (not committed).
-
 ## Lessons learned
 
 - This Minikube node is arm64. CI builds both `linux/amd64` and `linux/arm64`. An amd64-only image fails on the node with `exec format error`.
@@ -192,7 +191,6 @@ After a reboot Vault is sealed. Run `./vault/setup.sh` again to unseal it. The u
 
 - `registry-creds` is an unmaintained third-party addon. On EKS I would use IRSA or a node IAM role instead.
 - One local Minikube cluster. There is no staging or production promotion.
-- Vault is a lab install: I unseal it by hand, TLS is off, and the scripts still use the root token.
 - Availability during failures was 96.44%, then 97.78%. The 99.5% target was not reached. I think k6 keeps old connections stuck on the bad pod. I have not tested that yet.
 - No Slack buttons, no AI, no EKS. Terraform does not create a VPC or EKS.
 
@@ -202,10 +200,9 @@ After a reboot Vault is sealed. Run `./vault/setup.sh` again to unseal it. The u
 examples/demo-app/          Go API (failure test bench), Dockerfile, k6 scripts, failure injection
 charts/demo-app/            Helm chart for the demo app
 cli-go/                     terminal CLI
-monitoring/                 Prometheus, Grafana, Loki, Tempo
-vault/                      Vault install script
-terraform/                  ECR only
-argocd/                     Argo CD app that syncs main
+monitoring/                 values for Prometheus, Grafana, Loki, Tempo, Alloy (deployed by Argo CD)
+terraform/                  AWS: state, OIDC, budget + kill switch, VPC, EKS, Argo CD bootstrap
+argocd/                     App of Apps: root, apps/ (External Secrets, monitoring, demo app), platform/
 docs/images/                screenshots
 ```
 

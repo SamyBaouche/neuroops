@@ -1,0 +1,45 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kube-prometheus-stack
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  project: default
+  sources:
+    - repoURL: https://prometheus-community.github.io/helm-charts
+      chart: kube-prometheus-stack
+      targetRevision: 92.3.0
+      helm:
+        releaseName: neuroops-monitoring
+        valueFiles:
+          - $values/monitoring/kube-prometheus-stack.yaml
+        # Fits 2 small nodes: short retention, small requests.
+        valuesObject:
+          prometheus:
+            prometheusSpec:
+              retention: 2d
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 400Mi
+          alertmanager:
+            alertmanagerSpec:
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+    - repoURL: https://github.com/SamyBaouche/neuroops.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

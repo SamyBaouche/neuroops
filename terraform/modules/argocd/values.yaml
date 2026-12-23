@@ -1,0 +1,38 @@
+# Small Argo CD for a 2-node demo cluster: no Dex (local admin only), no
+# notifications controller, ClusterIP only (reached with port-forward).
+dex:
+  enabled: false
+notifications:
+  enabled: false
+server:
+  service:
+    type: ClusterIP
+configs:
+  params:
+    # TLS ends at kubectl port-forward on the laptop.
+    server.insecure: true
+  cm:
+    # Argo CD no longer reports the health of Application resources by
+    # default. App of Apps needs it so sync waves wait for each child app
+    # (External Secrets CRDs before the stores that use them).
+    resource.customizations.health.argoproj.io_Application: |
+      hs = {}
+      hs.status = "Progressing"
+      hs.message = ""
+      if obj.status ~= nil and obj.status.health ~= nil then
+        hs.status = obj.status.health.status
+        if obj.status.health.message ~= nil then
+          hs.message = obj.status.health.message
+        end
+      end
+      return hs
+controller:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+repoServer:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi

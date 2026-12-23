@@ -105,7 +105,9 @@ jobs:
           helm template neuroops charts/neuroops -n neuroops-system \
             --set metrics.secure=true --set metrics.serviceMonitor.enabled=true \
             --set dashboard.enabled=true --set slack.enabled=true --set ai.enabled=true \
-            --api-versions monitoring.coreos.com/v1/ServiceMonitor > /dev/null
+            --set externalSecrets.enabled=true \
+            --api-versions monitoring.coreos.com/v1/ServiceMonitor \
+            --api-versions external-secrets.io/v1/ExternalSecret > /dev/null
       - name: Install on a fresh kind cluster
         run: |
           go install sigs.k8s.io/kind@latest

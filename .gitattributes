@@ -1,0 +1,7 @@
+# Keep LF line endings everywhere, so scripts and the Makefile work when the
+# repository is cloned on Windows.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.gif binary
+*.mp4 binary

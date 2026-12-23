@@ -43,15 +43,18 @@ ephemeral.
 
 Always-on resources (`envs/global`): budget (2 free per account), ECR
 storage (cents), IAM and the OIDC provider (free), state bucket (cents),
-kill switch Lambda, SNS and schedule (free tier: a few invocations a month).
+kill switch Lambda, SNS and schedule (free tier: a few invocations a month),
+2 Secrets Manager secrets (0.40 USD each per month, so 0.80 USD/month; API
+calls are a few cents at a 1-hour refresh).
 
 ## Measured
 
 | | Value |
 | --- | --- |
-| `make up` | _to fill: seconds_ |
-| `make down` | _to fill: seconds_ |
-| Cost of a session (Cost Explorer, tag Project=neuroops) | _to fill_ |
+| `make up` (VPC + EKS 1.37 + 2 nodes, 27 resources, before Argo CD) | 809 s (13.5 min) |
+| `make down` (27 resources) | 348 s (5.8 min) |
+| Cost of that first session (about 25 min of cluster) | about 0.08 USD |
+| `make up` with Argo CD, all apps Healthy | _to fill_ |
 
 ## To check in the console
 

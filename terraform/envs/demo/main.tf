@@ -8,6 +8,10 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 6.0"
     }
+    helm = {
+      source  = "hashicorp/helm"
+      version = "~> 3.0"
+    }
   }
   backend "s3" {
     key          = "demo/terraform.tfstate"
@@ -26,6 +30,20 @@ provider "aws" {
       Environment = "demo"
       # The nightly reaper (v0.9) destroys anything still tagged ephemeral.
       Lifecycle = "ephemeral"
+    }
+  }
+}
+
+# Helm talks to the new cluster with a short-lived token from the AWS CLI.
+provider "helm" {
+  kubernetes = {
+    host                   = module.eks.cluster_endpoint
+    cluster_ca_certificate = base64decode(module.eks.cluster_ca)
+
+    exec = {
+      api_version = "client.authentication.k8s.io/v1beta1"
+      command     = "aws"
+      args        = ["eks", "get-token", "--cluster-name", module.eks.cluster_name, "--region", var.aws_region]
     }
   }
 }
@@ -52,4 +70,12 @@ module "addons" {
   source        = "../../modules/addons"
   cluster_name  = module.eks.cluster_name
   node_group_id = module.eks.node_group_id
+}
+
+# Argo CD and the root App of Apps. Everything else comes from Git.
+module "argocd" {
+  source   = "../../modules/argocd"
+  revision = var.gitops_revision
+
+  depends_on = [module.addons]
 }
