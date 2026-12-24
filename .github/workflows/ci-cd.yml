@@ -16,15 +16,15 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: examples/demo-app/go.mod
           cache-dependency-path: examples/demo-app/go.sum
       - name: Test Go API
         working-directory: examples/demo-app
         run: go test -race ./...
-      - uses: azure/setup-helm@v4
+      - uses: azure/setup-helm@v5
       - name: Render the demo chart for staging and prod
         run: |
           apis="--api-versions argoproj.io/v1alpha1/Rollout --api-versions monitoring.coreos.com/v1/ServiceMonitor"
@@ -57,8 +57,8 @@ jobs:
     env:
       PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
       - name: Build and scan (Trivy fails on fixable HIGH/CRITICAL)
         run: docker buildx build examples/demo-app --platform ${{ matrix.platform }} -t demo:scan --load
       - uses: aquasecurity/trivy-action@v0.36.0
@@ -69,7 +69,7 @@ jobs:
           exit-code: "1"
       - name: AWS credentials (OIDC, role trusted for main only)
         if: env.PUSH == 'true'
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           role-session-name: neuroops-ci-${{ github.run_id }}
@@ -81,7 +81,7 @@ jobs:
       - name: Push by digest
         if: env.PUSH == 'true'
         id: push
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: examples/demo-app
           platforms: ${{ matrix.platform }}
@@ -94,7 +94,7 @@ jobs:
           touch "digests/${DIGEST#sha256:}"
         env:
           DIGEST: ${{ steps.push.outputs.digest }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: env.PUSH == 'true'
         with:
           name: digest-${{ strategy.job-index }}
@@ -111,19 +111,19 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: digest-*
           path: digests
           merge-multiple: true
-      - uses: aws-actions/configure-aws-credentials@v4
+      - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           role-session-name: neuroops-ci-${{ github.run_id }}
           aws-region: ${{ env.AWS_REGION }}
       - id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
       - uses: sigstore/cosign-installer@v3
       - name: Create the multi-arch manifest and sign it
         env:
@@ -148,7 +148,7 @@ jobs:
       group: gitops-update-main
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: main
       - name: Deploy to staging (prod only moves through a promotion PR)
