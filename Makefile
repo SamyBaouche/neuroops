@@ -156,7 +156,7 @@ define forget_helm_if_cluster_gone
 endef
 
 .PHONY: up
-up: ## Create the demo VPC + EKS cluster + Argo CD (about 0.14 USD/h), then write the kubeconfig.
+up: ## Create the demo VPC + EKS cluster + Argo CD (about 0.16 USD/h), then write the kubeconfig.
 	$(TF) -chdir=terraform/envs/demo init -backend-config=bucket=$(TF_STATE_BUCKET)
 	$(forget_helm_if_cluster_gone)
 	@MYIP=$$(curl -fsS https://checkip.amazonaws.com) && echo "API access limited to $$MYIP/32" && \
@@ -224,7 +224,7 @@ rollout: ## Watch the prod canary (kubectl argo rollouts plugin if installed).
 
 .PHONY: gitops-status
 gitops-status: ## Show every Argo CD application with its sync and health status.
-	kubectl get applications -n argocd -o custom-columns=APP:.metadata.name,WAVE:.metadata.annotations.argocd\.argoproj\.io/sync-wave,SYNC:.status.sync.status,HEALTH:.status.health.status
+	kubectl get applications -n argocd -o 'custom-columns=APP:.metadata.name,WAVE:.metadata.annotations.argocd\.argoproj\.io/sync-wave,SYNC:.status.sync.status,HEALTH:.status.health.status'
 
 .PHONY: argocd
 argocd: ## Open the Argo CD UI on http://localhost:8081 and print the admin password.

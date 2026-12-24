@@ -20,6 +20,14 @@ spec:
           singleBinary:
             persistence:
               enabled: false
+            # The root filesystem is read-only and the chart mounts nothing on
+            # /var/loki without persistence.
+            extraVolumes:
+              - name: loki-data
+                emptyDir: {}
+            extraVolumeMounts:
+              - name: loki-data
+                mountPath: /var/loki
             resources:
               requests:
                 cpu: 50m

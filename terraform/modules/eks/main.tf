@@ -23,9 +23,13 @@ variable "admin_cidrs" {
 }
 
 variable "instance_types" {
-  description = "Spot instance types, ARM (Graviton). Several types make Spot capacity easier to get."
+  description = <<-EOT
+    Spot instance types, ARM (Graviton). Several types make Spot capacity
+    easier to get, but keep them the same size: EKS applies the lowest
+    pod limit of the list to every node (m6g.medium allows 8 pods).
+  EOT
   type        = list(string)
-  default     = ["t4g.medium", "m6g.medium", "m7g.medium"]
+  default     = ["t4g.large", "m6g.large", "m7g.large"]
 }
 
 variable "node_count" {
@@ -118,6 +122,22 @@ resource "aws_iam_role_policy_attachment" "node" {
   policy_arn = each.value
 }
 
+# Installed before the nodes: prefix delegation gives each node /28 blocks of
+# pod IPs, and EKS reads this setting when it computes the nodes' pod limit.
+resource "aws_eks_addon" "vpc_cni" {
+  cluster_name                = aws_eks_cluster.this.name
+  addon_name                  = "vpc-cni"
+  resolve_conflicts_on_create = "OVERWRITE"
+  resolve_conflicts_on_update = "OVERWRITE"
+
+  configuration_values = jsonencode({
+    env = {
+      ENABLE_PREFIX_DELEGATION = "true"
+      WARM_PREFIX_TARGET       = "1"
+    }
+  })
+}
+
 resource "aws_eks_node_group" "spot" {
   cluster_name    = aws_eks_cluster.this.name
   node_group_name = "spot-arm"
@@ -138,7 +158,7 @@ resource "aws_eks_node_group" "spot" {
     max_unavailable = 1
   }
 
-  depends_on = [aws_iam_role_policy_attachment.node]
+  depends_on = [aws_iam_role_policy_attachment.node, aws_eks_addon.vpc_cni]
 }
 
 output "cluster_name" {

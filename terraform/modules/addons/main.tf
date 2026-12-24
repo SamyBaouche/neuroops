@@ -1,6 +1,7 @@
 # Core EKS add-ons, managed by AWS (versions follow the cluster). The Pod
 # Identity agent lets pods get AWS credentials from an IAM role without static
-# keys; NeuroOps uses it for Bedrock in v0.9.
+# keys; NeuroOps uses it for Bedrock in v0.9. The VPC CNI is in the eks module:
+# it must be configured before the nodes start.
 
 variable "cluster_name" {
   type = string
@@ -12,7 +13,7 @@ variable "node_group_id" {
 }
 
 locals {
-  addons = ["vpc-cni", "kube-proxy", "coredns", "eks-pod-identity-agent", "metrics-server"]
+  addons = ["kube-proxy", "coredns", "eks-pod-identity-agent", "metrics-server"]
 }
 
 resource "aws_eks_addon" "this" {
