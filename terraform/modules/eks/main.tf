@@ -28,8 +28,8 @@ variable "instance_types" {
     easier to get, but keep them the same size: EKS applies the lowest
     pod limit of the list to every node (m6g.medium allows 8 pods).
   EOT
-  type    = list(string)
-  default = ["t4g.large", "m6g.large", "m7g.large"]
+  type        = list(string)
+  default     = ["t4g.large", "m6g.large", "m7g.large"]
 }
 
 variable "node_count" {
