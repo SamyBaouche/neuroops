@@ -54,7 +54,8 @@ calls are a few cents at a 1-hour refresh).
 | `make up` (VPC + EKS 1.37 + 2 nodes, 27 resources, before Argo CD) | 809 s (13.5 min) |
 | `make down` (27 resources) | 348 s (5.8 min) |
 | Cost of that first session (about 25 min of cluster) | about 0.08 USD |
-| `make up` with Argo CD, all apps Healthy | _to fill_ |
+| `make up` with Argo CD installed (35 resources) | 717 s (12 min) |
+| `make up` until all apps are Healthy | _to fill_ |
 
 ## To check in the console
 
