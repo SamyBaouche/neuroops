@@ -1,4 +1,4 @@
-# kubectl-neuroops binaries, built by release.yml on every tag.
+# kubectl-neuroops binaries (macOS, Linux, Windows), built by release.yml on every tag.
 version: 2
 project_name: kubectl-neuroops
 
@@ -7,7 +7,7 @@ builds:
     main: ./cmd/kubectl-neuroops
     binary: kubectl-neuroops
     env: [CGO_ENABLED=0]
-    goos: [linux, darwin]
+    goos: [linux, darwin, windows]
     goarch: [amd64, arm64]
     flags: [-trimpath]
     ldflags: ["-s -w -X main.version={{ .Version }}"]
@@ -16,6 +16,10 @@ archives:
   - formats: [tar.gz]
     name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
     files: [LICENSE]
+    # Windows users expect a .zip with kubectl-neuroops.exe inside.
+    format_overrides:
+      - goos: windows
+        formats: [zip]
 
 checksum:
   name_template: kubectl-neuroops_checksums.txt
