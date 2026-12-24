@@ -27,6 +27,7 @@ import (
 
 	"k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
+	"k8s.io/client-go/kubernetes"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/healthz"
@@ -37,10 +38,12 @@ import (
 
 	remediationv1alpha1 "github.com/SamyBaouche/neuroops/api/v1alpha1"
 	"github.com/SamyBaouche/neuroops/internal/controller"
+	"github.com/SamyBaouche/neuroops/pkg/ai"
 	"github.com/SamyBaouche/neuroops/pkg/audit"
 	"github.com/SamyBaouche/neuroops/pkg/gitops"
 	"github.com/SamyBaouche/neuroops/pkg/notify"
 	"github.com/SamyBaouche/neuroops/pkg/remediator"
+	"github.com/SamyBaouche/neuroops/pkg/remediators/containerconfig"
 	"github.com/SamyBaouche/neuroops/pkg/remediators/crashloop"
 	"github.com/SamyBaouche/neuroops/pkg/remediators/imagepull"
 	"github.com/SamyBaouche/neuroops/pkg/remediators/oomkill"
@@ -203,6 +206,7 @@ func main() {
 		crashloop.New(mgr.GetClient()),
 		imagepull.New(mgr.GetClient()),
 		rollout.New(mgr.GetClient()),
+		containerconfig.New(),
 	)
 
 	podWatcher := &controller.PodWatcher{
@@ -225,6 +229,23 @@ func main() {
 	// Slack is optional: set SLACK_WEBHOOK_URL (from a Secret) to enable it.
 	if slack := notify.NewSlack(os.Getenv("SLACK_WEBHOOK_URL")); slack != nil {
 		podWatcher.Notifier = slack
+	}
+	// AI advisor, off unless NEUROOPS_AI_PROVIDER is set (Helm: ai.enabled).
+	advisor, err := ai.FromEnv()
+	if err != nil {
+		setupLog.Error(err, "Invalid AI advisor configuration")
+		os.Exit(1)
+	}
+	if advisor != nil {
+		clientset, err := kubernetes.NewForConfig(mgr.GetConfig())
+		if err != nil {
+			setupLog.Error(err, "Failed to create the log reader")
+			os.Exit(1)
+		}
+		podWatcher.Advisor = advisor
+		podWatcher.Logs = controller.PodLogs{Client: clientset}
+		setupLog.Info("AI advisor enabled", "provider", os.Getenv("NEUROOPS_AI_PROVIDER"),
+			"model", os.Getenv("NEUROOPS_AI_MODEL"), "monthlyBudgetUSD", advisor.MonthlyBudgetUSD)
 	}
 	// MTTR: the PodWatcher opens incidents, the RecoveryWatcher closes them.
 	incidents := controller.NewIncidentTracker()

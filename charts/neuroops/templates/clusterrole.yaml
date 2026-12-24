@@ -18,6 +18,15 @@ rules:
   - apiGroups: ["", events.k8s.io]
     resources: [events]
     verbs: [create, patch]
+  {{- if .Values.ai.enabled }}
+  # Read-only context for the AI advisor.
+  - apiGroups: [""]
+    resources: [events]
+    verbs: [list]
+  - apiGroups: [""]
+    resources: [pods/log]
+    verbs: [get]
+  {{- end }}
   - apiGroups: [remediation.neuroops.io]
     resources: [remediationpolicies, servicelevelobjectives]
     verbs: [get, list, watch]

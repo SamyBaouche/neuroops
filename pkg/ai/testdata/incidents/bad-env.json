@@ -1,0 +1,30 @@
+{
+  "expectCategories": [
+    "bad_configuration"
+  ],
+  "expectChange": "",
+  "incident": {
+    "namespace": "shop",
+    "workload": "shop/Deployment/api",
+    "container": "api",
+    "reason": "CrashLoopBackOff",
+    "ruleResult": "the previous revision used the same image: the crash likely comes from configuration, not the image",
+    "status": "waiting: CrashLoopBackOff; restarts: 5; last exit: Error (exit 1)",
+    "spec": "{\"name\":\"api\",\"image\":\"shop/api:v1.8.0\",\"env\":[{\"name\":\"HTTP_TIMEOUT\",\"value\":\"30\"},{\"name\":\"LOG_LEVEL\",\"value\":\"info\"}]}",
+    "lastChange": "- env HTTP_TIMEOUT: \"30s\"\n+ env HTTP_TIMEOUT: \"30\"",
+    "events": [
+      "Back-off restarting failed container api"
+    ],
+    "logs": "{\"level\":\"error\",\"msg\":\"invalid configuration\",\"err\":\"HTTP_TIMEOUT: time: missing unit in duration \\\"30\\\"\"}",
+    "editable": {
+      "image.tag": "v1.8.0",
+      "resources.limits.memory": "128Mi",
+      "resources.requests.memory": "64Mi",
+      "readinessProbe.httpGet.path": "/ready",
+      "readinessProbe.httpGet.port": "8080"
+    },
+    "knownTags": [
+      "v1.8.0"
+    ]
+  }
+}

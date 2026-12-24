@@ -30,6 +30,8 @@ type Request struct {
 	Title      string
 	Body       string
 	Token      string
+	// Labels are added to the pull request. Failing to add them is not an error.
+	Labels []string
 }
 
 // Result describes the pull request.
@@ -146,10 +148,16 @@ func (g *GitHub) Open(ctx context.Context, req Request) (Result, error) {
 	// 6. Pull request.
 	var pr struct {
 		HTMLURL string `json:"html_url"`
+		Number  int    `json:"number"`
 	}
 	body := map[string]string{"title": req.Title, "head": req.Branch, "base": req.BaseBranch, "body": req.Body}
 	if err := g.do(ctx, req.Token, http.MethodPost, repo+"/pulls", body, &pr); err != nil {
 		return Result{}, fmt.Errorf("open pull request: %w", err)
+	}
+	if len(req.Labels) > 0 {
+		// The pull request matters, its label does not.
+		_ = g.do(ctx, req.Token, http.MethodPost, fmt.Sprintf("%s/issues/%d/labels", repo, pr.Number),
+			map[string][]string{"labels": req.Labels}, nil)
 	}
 	return Result{URL: pr.HTMLURL}, nil
 }

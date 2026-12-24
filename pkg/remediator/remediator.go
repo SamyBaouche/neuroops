@@ -89,4 +89,10 @@ type Plan struct {
 	// ReportOnly marks a diagnosis: there is nothing to change in Git, so the
 	// plan is reported (event, Slack) in every mode, never opened as a PR.
 	ReportOnly bool
+	// Advice is the AI advisor's diagnosis and steps, in Markdown. Empty when
+	// AI is off or did not answer.
+	Advice string
+	// AIProposed is true when the changes come from the AI advisor, not from a
+	// rule. The pull request says so.
+	AIProposed bool
 }
