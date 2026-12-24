@@ -1,0 +1,40 @@
+# kubectl-neuroops binaries, built by release.yml on every tag.
+version: 2
+project_name: kubectl-neuroops
+
+builds:
+  - id: kubectl-neuroops
+    main: ./cmd/kubectl-neuroops
+    binary: kubectl-neuroops
+    env: [CGO_ENABLED=0]
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags: ["-s -w -X main.version={{ .Version }}"]
+
+archives:
+  - formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
+    files: [LICENSE]
+
+checksum:
+  name_template: kubectl-neuroops_checksums.txt
+
+# Generates the krew manifest (attached to the release by release.yml):
+#   kubectl krew install --manifest-url=https://github.com/SamyBaouche/neuroops/releases/latest/download/neuroops.yaml
+krews:
+  - name: neuroops
+    homepage: https://github.com/SamyBaouche/neuroops
+    short_description: See what NeuroOps detected and fixed in your cluster
+    description: |
+      Lists the incidents the NeuroOps operator detected (OOMKill, CrashLoopBackOff,
+      ImagePullBackOff, stuck rollouts), explains one with its root cause and
+      proposed change, shows the remediation policies, and offers a live view.
+    skip_upload: true
+
+changelog:
+  disable: true
+
+# release.yml creates the GitHub release first; GoReleaser adds the binaries.
+release:
+  mode: append

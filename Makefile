@@ -201,6 +201,14 @@ release: ## Tag and push a release: make release VERSION=v0.9.0 (release.yml bui
 dora-run: ## Run the DORA exporter locally on :9101 (GITHUB_TOKEN optional, raises the API rate limit).
 	go run ./cmd/dora-exporter
 
+.PHONY: cli
+cli: ## Build kubectl-neuroops into bin/ (then: export PATH=$$PWD/bin:$$PATH; kubectl neuroops incidents -A).
+	go build -o bin/kubectl-neuroops ./cmd/kubectl-neuroops
+
+.PHONY: gameday
+gameday: ## Inject the 4 failures in a throwaway namespace and measure NeuroOps' time to detect (report in docs/gameday).
+	./scripts/gameday.sh
+
 .PHONY: promote
 promote: ## Promote what staging runs to prod (asks for approval in GitHub, then opens the PR). TAG=<sha> to pick one.
 	gh workflow run promote.yml -f tag="$(TAG)"
