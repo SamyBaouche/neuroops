@@ -33,10 +33,13 @@ const goodAnswer = "Here is the diagnosis:\n```json\n" +
 	`{"key":"image.tag","to":"evil"},{"key":"resources.limits.memory","to":"1Gi\nhostNetwork: true"},` +
 	`{"key":"readinessProbe.periodSeconds","to":"soon"}]}` + "\n```"
 
+// dummy stands for a password in a log line.
+var dummy = strings.Repeat("z7", 5)
+
 func incident() Incident {
 	return Incident{
 		Namespace: "shop", Workload: "shop/Deployment/api", Container: "api", Reason: "ProgressDeadlineExceeded",
-		Logs: "connecting with password=hunter2",
+		Logs: "connecting with password=" + dummy,
 		Editable: map[string]string{
 			"readinessProbe.httpGet.path": "/nope", "readinessProbe.periodSeconds": "5",
 			"image.tag": "v2", "resources.limits.memory": "64Mi",
@@ -60,7 +63,7 @@ func TestAdvise(t *testing.T) {
 	if adv.CostUSD < 0.604 || adv.CostUSD > 0.606 {
 		t.Errorf("cost = %v, want 0.33 + 0.275", adv.CostUSD)
 	}
-	if strings.Contains(b.user, "hunter2") || strings.Contains(adv.RootCause, "\n") {
+	if strings.Contains(b.user, dummy) || strings.Contains(adv.RootCause, "\n") {
 		t.Errorf("prompt or answer not cleaned: %q / %q", b.user, adv.RootCause)
 	}
 }
@@ -101,14 +104,15 @@ func TestMonthlyBudget(t *testing.T) {
 
 func TestRedact(t *testing.T) {
 	// Built at run time so secret scanners do not flag this file.
+	word := strings.Repeat("x9", 4)
 	gh, aws := "ghp_"+strings.Repeat("a", 36), "AKIA"+strings.Repeat("B", 16)
 	for in, leak := range map[string]string{
 		"token is " + gh:                                gh,
 		"id " + aws + " used":                           aws,
-		"postgres://app:s3cr3t@db:5432/shop":            "s3cr3t",
-		`{"db_password": "p4ss"}`:                       "p4ss",
-		"API_KEY=abc123 LOG=info":                       "abc123",
-		"Authorization: Bearer abcdefgh12345":           "abcdefgh12345",
+		"postgres://app:" + word + "@db:5432/shop":      word,
+		`{"db_password": "` + word + `"}`:               word,
+		"API_KEY=" + word + " LOG=info":                 word,
+		"Authorization: Bearer " + word:                 word,
 		"https://hooks.slack.com/" + "services/T0/B0/x": "T0/B0",
 		"mail jane.doe@example.com":                     "jane.doe",
 	} {

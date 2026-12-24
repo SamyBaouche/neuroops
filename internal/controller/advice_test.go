@@ -28,6 +28,7 @@ const (
 	badPath  = "/nope"
 	goodPath = "/ready"
 	probeKey = "readinessProbe.httpGet.path"
+	hidden   = "not-for-the-model"
 )
 
 type fakeAdvisor struct {
@@ -54,7 +55,7 @@ func (fakeLogs) Logs(_ context.Context, _, _, _ string, previous bool) (string, 
 func probed(path string) corev1.Container {
 	return corev1.Container{
 		Name: "api", Image: "shop/api:v2",
-		Env: []corev1.EnvVar{{Name: "DB_PASSWORD", Value: "hunter2"}, {Name: "LOG_LEVEL", Value: "info"}},
+		Env: []corev1.EnvVar{{Name: "DB_PASSWORD", Value: hidden}, {Name: "LOG_LEVEL", Value: "info"}},
 		Resources: corev1.ResourceRequirements{
 			Limits: corev1.ResourceList{corev1.ResourceMemory: resource.MustParse("64Mi")},
 		},
@@ -143,7 +144,7 @@ func TestAdviceBecomesAPlanWhenNoRuleApplies(t *testing.T) {
 		!strings.Contains(in.LastChange, `+ `+probeKey+`: "/nope"`) {
 		t.Errorf("last change = %q", in.LastChange)
 	}
-	if strings.Contains(in.Spec, "hunter2") || !strings.Contains(in.Spec, "LOG_LEVEL") {
+	if strings.Contains(in.Spec, hidden) || !strings.Contains(in.Spec, "LOG_LEVEL") {
 		t.Errorf("spec leaks a secret or lacks settings: %s", in.Spec)
 	}
 	if in.Logs != "GET /nope 404" || in.Editable["resources.limits.memory"] != "64Mi" {

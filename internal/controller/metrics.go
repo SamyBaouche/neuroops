@@ -18,7 +18,7 @@ var (
 		Name: "neuroops_remediations_total",
 		Help: "Remediation decisions by remediator, mode and result " +
 			"(reported, diagnosed, refused, rate-limited, pr-opened, failed).",
-	}, []string{labelRemediator, "mode", "result"})
+	}, []string{labelRemediator, "mode", labelResult})
 
 	detectToPRSeconds = prometheus.NewHistogramVec(prometheus.HistogramOpts{
 		Name:    "neuroops_detect_to_pr_seconds",
@@ -35,7 +35,7 @@ var (
 	aiRequestsTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: "neuroops_ai_requests_total",
 		Help: "AI advisor requests by result (ok, error, budget: the monthly cap stopped the call).",
-	}, []string{"result"})
+	}, []string{labelResult})
 
 	aiTokensTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: "neuroops_ai_tokens_total",
@@ -56,7 +56,7 @@ var (
 	aiChangesTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: "neuroops_ai_changes_total",
 		Help: "Changes proposed by the AI advisor: allowed, or refused by the allowlist.",
-	}, []string{"result"})
+	}, []string{labelResult})
 
 	openIncidents = prometheus.NewGauge(prometheus.GaugeOpts{
 		Name: "neuroops_open_incidents",
@@ -71,3 +71,6 @@ func init() {
 
 // labelRemediator is the metric label naming the remediator.
 const labelRemediator = "remediator"
+
+// labelResult is the metric label naming the outcome.
+const labelResult = "result"

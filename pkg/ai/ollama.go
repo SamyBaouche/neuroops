@@ -10,6 +10,9 @@ import (
 	"strings"
 )
 
+// keyContent is the message field both APIs use.
+const keyContent = "content"
+
 // Ollama runs a model inside your own network: nothing leaves it.
 type Ollama struct {
 	URL       string // e.g. http://ollama.ollama.svc:11434
@@ -24,7 +27,7 @@ var _ Backend = (*Ollama)(nil)
 func (o *Ollama) Complete(ctx context.Context, system, user string) (string, Usage, error) {
 	in := map[string]any{
 		"model": o.Model, "stream": false, "format": "json",
-		"messages": []map[string]string{{"role": "system", "content": system}, {"role": "user", "content": user}},
+		"messages": []map[string]string{{"role": "system", keyContent: system}, {"role": "user", keyContent: user}},
 		"options":  map[string]any{"temperature": 0, "num_predict": o.MaxTokens},
 	}
 	var out struct {
