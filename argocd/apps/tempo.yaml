@@ -32,6 +32,11 @@ spec:
     automated:
       prune: true
       selfHeal: true
+    # Argo CD gives up on a commit after a failed sync: keep trying while the
+    # cluster is still starting.
+    retry:
+      limit: 10
+      backoff: { duration: 30s, factor: 2, maxDuration: 3m }
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true
