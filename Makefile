@@ -190,7 +190,11 @@ local-gitops: ## Minikube with Argo CD: sync the monitoring stack and the demo a
 release: ## Tag and push a release: make release VERSION=v0.9.0 (release.yml builds, signs and publishes).
 	@test -n "$(VERSION)" || { echo "usage: make release VERSION=v0.9.0"; exit 1; }
 	@echo "$(VERSION)" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$$' || { echo "VERSION must look like v0.9.0"; exit 1; }
-	git tag -a "$(VERSION)" -m "NeuroOps $(VERSION)"
+	@# GitHub skips every push workflow, tags included, when the commit message
+	@# has [skip ci] (the gitops bot's commits): tag the last commit without it.
+	@commit=$$(git log -1 --format=%H --invert-grep --grep='\[skip ci\]' origin/main) && \
+		echo "tagging $$(git log -1 --format='%h %s' $$commit)" && \
+		git tag -a "$(VERSION)" "$$commit" -m "NeuroOps $(VERSION)"
 	git push origin "$(VERSION)"
 
 .PHONY: dora-run
