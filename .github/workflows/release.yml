@@ -59,6 +59,8 @@ jobs:
   publish:
     needs: build
     strategy:
+      # One image failing its scan must not cancel the other one.
+      fail-fast: false
       matrix:
         name: [neuroops, neuroops-dora]
     runs-on: ubuntu-latest
