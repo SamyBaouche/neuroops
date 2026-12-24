@@ -168,3 +168,27 @@ jobs:
           \`\`\`
           NOTES
           gh release create "$GITHUB_REF_NAME" --repo "$REPO" --generate-notes --notes-file notes.md *.spdx.json
+
+  cli:
+    # kubectl-neuroops for darwin/linux, amd64/arm64, plus the krew manifest.
+    needs: github-release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: goreleaser/goreleaser-action@v6
+        with:
+          version: "~> v2"
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Attach the krew manifest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$GITHUB_REF_NAME" "$(find dist -name neuroops.yaml | head -1)" --clobber

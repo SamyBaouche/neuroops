@@ -30,12 +30,14 @@ Kubernetes checks `/ready` every 1 second. One failure removes the pod from the 
 
 Prometheus scrapes `/metrics`. Logs are JSON and go to Loki. Traces go to Tempo when tracing is turned on. Grafana shows all of that. Alertmanager posts to Slack. The Slack webhook is stored in AWS Secrets Manager, not in Git, and External Secrets copies it into the cluster.
 
-There is also a small terminal CLI in `cli-go/` (`health`, `ready`, `load`, `fail`, `tui`). It only calls the API. It does not deploy anything.
+`kubectl neuroops` shows what the operator did, straight from the cluster:
 
 ```bash
-cd cli-go
-go run . health --url "$URL"
-go run . tui --url "$URL"
+kubectl krew install --manifest-url=https://github.com/SamyBaouche/neuroops/releases/latest/download/neuroops.yaml
+kubectl neuroops incidents -A        # failures detected, status, pull request
+kubectl neuroops explain <id>        # root cause, proposed change, timeline
+kubectl neuroops policies            # RemediationPolicies and their last action
+kubectl neuroops tui                 # live view
 ```
 
 ## What I measured
@@ -88,6 +90,8 @@ Prometheus, Loki, Tempo, and Grafana still run in the cluster. Alertmanager post
 Releases are tags: `make release VERSION=v0.9.0` builds multi-arch images on native arm64 runners, scans them with Trivy, signs them with cosign keyless, attests an SBOM and publishes the Helm chart to `oci://ghcr.io/samybaouche/charts/neuroops`. Kyverno only admits images signed by this repository's workflows. Terraform pull requests get a plan and a tfguard review as a comment. A small exporter turns the pipeline history into the four DORA metrics in Grafana. Details: [docs/delivery.md](docs/delivery.md).
 
 Two environments: every merge reaches **staging** on its own; **prod** only moves through an approved promotion PR (`make promote`) and goes out as an Argo Rollouts canary that rolls itself back when the error ratio rises. Details: [docs/environments.md](docs/environments.md).
+
+SRE practice: one [runbook](docs/runbooks/) per failure, an [error budget policy](docs/error-budget-policy.md), and a game day (`make gameday`) that injects the four failures and measures NeuroOps' time to detect.
 
 ## GitOps delivery (verified)
 
@@ -205,7 +209,7 @@ kubectl get secret neuroops-monitoring-grafana -n monitoring \
 ```text
 examples/demo-app/          Go API (failure test bench), Dockerfile, k6 scripts, failure injection
 charts/demo-app/            Helm chart for the demo app
-cli-go/                     terminal CLI
+cmd/kubectl-neuroops/        kubectl plugin (incidents, explain, policies, tui)
 monitoring/                 values for Prometheus, Grafana, Loki, Tempo, Alloy (deployed by Argo CD)
 terraform/                  AWS: state, OIDC, budget + kill switch, VPC, EKS, Argo CD bootstrap
 argocd/                     App of Apps: root, apps/ (External Secrets, Kyverno, monitoring, demo app, DORA), platform/
