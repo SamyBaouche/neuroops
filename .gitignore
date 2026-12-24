@@ -50,3 +50,6 @@ go.work
 
 # Kubeconfig might contain secrets
 *.kubeconfig
+
+# Helm provider cache of the Terraform demo env
+terraform/envs/demo/.helm/

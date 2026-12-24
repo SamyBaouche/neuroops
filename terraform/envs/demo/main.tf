@@ -36,6 +36,12 @@ provider "aws" {
 
 # Helm talks to the new cluster with a short-lived token from the AWS CLI.
 provider "helm" {
+  # Ignore the laptop's own Helm repos (~/.config/helm): a stale entry there
+  # (e.g. bitnami without its cache) made the plan fail. Charts in this
+  # configuration always name their repository URL.
+  repository_config_path = "${path.root}/.helm/repositories.yaml"
+  repository_cache       = "${path.root}/.helm/cache"
+
   kubernetes = {
     host                   = module.eks.cluster_endpoint
     cluster_ca_certificate = base64decode(module.eks.cluster_ca)
