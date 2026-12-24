@@ -30,15 +30,15 @@ Budget: **60 USD of credits**. Rule: the guardrail exists before any resource.
 | Item | USD/h |
 | --- | --- |
 | EKS control plane (standard support) | 0.100 |
-| 2 x t4g.medium Spot (about 70% below on-demand 0.0336) | ~0.020 |
+| 2 x t4g.large Spot (about 70% below on-demand 0.0672) | ~0.040 |
 | 2 x public IPv4 | 0.010 |
 | 2 x 20 GB gp3 | 0.004 |
 | NAT gateway | 0 (none, see ADR 0001) |
 | Load balancer | 0 (none) |
-| **Total** | **~0.14** |
+| **Total** | **~0.16** |
 
-A 4-hour session costs about 0.55 USD; 60 USD covers about 400 hours. Always
-on, the same cluster would cost about 100 USD/month: that is why it is
+A 4-hour session costs about 0.65 USD; 60 USD covers about 375 hours. Always
+on, the same cluster would cost about 115 USD/month: that is why it is
 ephemeral.
 
 Always-on resources (`envs/global`): budget (2 free per account), ECR

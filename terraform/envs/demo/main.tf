@@ -1,4 +1,4 @@
-# The ephemeral demo cluster: about 0.14 USD/hour while it runs, 0 USD once
+# The ephemeral demo cluster: about 0.16 USD/hour while it runs, 0 USD once
 # destroyed. Create it with make up, destroy it with make down.
 
 terraform {
@@ -76,6 +76,11 @@ module "addons" {
   source        = "../../modules/addons"
   cluster_name  = module.eks.cluster_name
   node_group_id = module.eks.node_group_id
+}
+
+moved {
+  from = module.addons.aws_eks_addon.this["vpc-cni"]
+  to   = module.eks.aws_eks_addon.vpc_cni
 }
 
 # Argo CD and the root App of Apps. Everything else comes from Git.
