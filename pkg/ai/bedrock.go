@@ -41,7 +41,7 @@ func (b *Bedrock) Complete(ctx context.Context, system, user string) (string, Us
 	}
 	body, err := json.Marshal(map[string]any{
 		"system":          []block{{system}},
-		"messages":        []map[string]any{{"role": "user", keyContent: []block{{user}}}},
+		"messages":        []map[string]any{{keyRole: "user", keyContent: []block{{user}}}},
 		"inferenceConfig": map[string]any{"maxTokens": b.MaxTokens, "temperature": 0},
 	})
 	if err != nil {
