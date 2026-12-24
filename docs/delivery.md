@@ -29,15 +29,16 @@ Profile > Packages > package > Package settings > Change visibility.
   key exists, so none can leak.
 - **SBOM** (SPDX, Syft) attached to the GitHub release and attested on the
   image: `cosign verify-attestation --type spdxjson ...`.
-- **Kyverno** (installed by Argo CD) refuses any pod in `neuroops`,
-  `neuroops-system` or `dora` whose image is not signed by `release.yml`
+- **Kyverno** (installed by Argo CD) checks this project's images in `neuroops`,
+  `neuroops-staging`, `neuroops-system` and `dora`, and refuses those not signed by `release.yml`
   (GHCR) or `ci-cd.yml` on `main` (ECR). Policy:
   `argocd/platform/policies/verify-images.yaml`.
 
 Check the policy on the cluster:
 
 ```bash
-kubectl run unsigned -n neuroops --image=nginx   # refused by verify-neuroops-images
+# v0.9.1 was pushed but never signed (Trivy stopped the release): refused
+kubectl run unsigned -n neuroops --image=ghcr.io/samybaouche/neuroops:0.9.1
 ```
 
 ## DORA metrics
