@@ -25,6 +25,7 @@ import (
 	"github.com/SamyBaouche/neuroops/pkg/notify"
 	"github.com/SamyBaouche/neuroops/pkg/remediator"
 	"github.com/SamyBaouche/neuroops/pkg/remediators/rollout"
+	"github.com/SamyBaouche/neuroops/pkg/reports"
 )
 
 // EventRecorder is the part of record.EventRecorder NeuroOps uses.
@@ -49,6 +50,8 @@ const (
 
 	// incidentTTL is how long the same incident is not reported again.
 	incidentTTL = 10 * time.Minute
+	// revisionAnnotation is the rollout number the Deployment controller writes.
+	revisionAnnotation = "deployment.kubernetes.io/revision"
 )
 
 // PodWatcher is the detection loop. On every pod change it asks each
@@ -77,6 +80,10 @@ type PodWatcher struct {
 	// Incidents is shared with the RecoveryWatcher to measure MTTR. Nil
 	// disables MTTR.
 	Incidents *IncidentTracker
+	// Reports keeps one JSON report per incident, outside the cluster. Nil disables it.
+	Reports ReportStore
+	// MemoryUSDPerGiBHour prices memory changes in pull requests. 0: no price.
+	MemoryUSDPerGiBHour float64
 	// Advisor explains incidents with AI. Nil turns it off.
 	Advisor Advisor
 	// Logs reads the failing container's last lines for the Advisor. Nil: no logs.
@@ -130,7 +137,12 @@ func (r *PodWatcher) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 				"remediator", rem.Name(), "namespace", pod.Namespace, "policy", policy.Name)
 			continue
 		}
+		// The revision is part of the key: a new version that fails right after a
+		// fix is a new incident, a pod that keeps failing is not.
 		key := rem.Name() + "/" + finding.Workload.String() + "/" + finding.Container
+		if _, d := r.workload(ctx, &pod, finding.Workload); d != nil {
+			key += "/" + d.Annotations[revisionAnnotation]
+		}
 		if !r.dedupe().firstSeen(key) {
 			continue
 		}
@@ -168,6 +180,11 @@ func (r *PodWatcher) report(
 	f := plan.Finding
 	mode := effectiveMode(&policy.Spec)
 	target, deployment := r.workload(ctx, pod, f.Workload)
+	if note := costNote(plan.Changes, deployment, r.MemoryUSDPerGiBHour); note != "" {
+		priced := *plan
+		priced.Explanation = strings.TrimSpace(plan.Explanation + "\n\n" + note)
+		plan = &priced
+	}
 
 	// The rate limit is only checked, and counted, when a pull request would open.
 	wantsPR := mode == remediationv1alpha1.ModePR && !plan.Refused && !plan.ReportOnly
@@ -236,6 +253,7 @@ func (r *PodWatcher) report(
 	}); err != nil {
 		log.Error(err, "audit log failed")
 	}
+	r.store(ctx, policy.Name, string(mode), plan, out)
 
 	return r.recordLastRemediation(ctx, policy, remediationv1alpha1.LastRemediation{
 		Time:           metav1.NewTime(time.Now()),
@@ -245,6 +263,34 @@ func (r *PodWatcher) report(
 		Message:        out.message,
 		PullRequestURL: out.url,
 	})
+}
+
+// ReportStore keeps incident reports. *reports.S3 implements it.
+type ReportStore interface {
+	Put(ctx context.Context, r reports.Report) error
+}
+
+// store saves the incident report. Losing one must not block detection.
+func (r *PodWatcher) store(ctx context.Context, policy, mode string, plan *remediator.Plan, out outcome) {
+	if r.Reports == nil {
+		return
+	}
+	f := plan.Finding
+	changes := make([]reports.Change, 0, len(plan.Changes))
+	for _, c := range plan.Changes {
+		changes = append(changes, reports.Change{Path: c.Path, From: c.From, To: c.To})
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	if err := r.Reports.Put(ctx, reports.Report{
+		DetectedAt: detectedAt(f).UTC(), DecidedAt: time.Now().UTC(),
+		Policy: policy, Mode: mode, Remediator: f.Remediator, Namespace: f.Workload.Namespace,
+		Workload: f.Workload.String(), Container: f.Container, Reason: f.Reason, Evidence: f.Evidence,
+		Result: out.result, Message: out.message, Changes: changes, Advice: plan.Advice,
+		AIProposed: plan.AIProposed, PullRequestURL: out.url,
+	}); err != nil {
+		logf.FromContext(ctx).Error(err, "Failed to store the incident report", "workload", f.Workload.String())
+	}
 }
 
 // openPullRequest turns the plan into a pull request on the policy's GitOps

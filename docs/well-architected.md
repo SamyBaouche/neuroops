@@ -57,6 +57,7 @@ work to do: the last column says which.
 - Nodes and subnets in two AZs. Several Spot instance types, so that one shortage does not stop the cluster.
 - Self-healing at three levels: probes, Argo CD self-heal, NeuroOps.
 - Prod releases are canaries that roll back when the error ratio goes above 5%.
+- Incident reports are kept in S3 for 30 days, outside the cluster.
 - The state bucket is versioned and cannot be destroyed by Terraform.
 - The whole environment is rebuilt from nothing in about 14 minutes, plus the sync. It is done regularly,
   because the cluster is deleted every night.
@@ -95,7 +96,7 @@ work to do: the last column says which.
 
 | Gap | Risk | Plan |
 | --- | --- | --- |
-| No cost per workload | Cannot say what the monitoring stack costs | OpenCost, #73 |
+| OpenCost uses fixed prices | The numbers drift when the node type or the Spot price changes | Accepted: the bill is the reference |
 | The kill switch deletes EKS clusters and EC2 instances only | Another forgotten resource would keep costing | Budget alerts still fire |
 | Billing data arrives with up to a day of delay | Spend can pass the threshold before the switch | Threshold at 35 for 60 USD of credits |
 

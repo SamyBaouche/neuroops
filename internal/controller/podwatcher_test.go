@@ -22,6 +22,7 @@ import (
 	"github.com/SamyBaouche/neuroops/pkg/gitops"
 	"github.com/SamyBaouche/neuroops/pkg/remediator"
 	"github.com/SamyBaouche/neuroops/pkg/remediators/oomkill"
+	"github.com/SamyBaouche/neuroops/pkg/reports"
 )
 
 const operatorNamespace = "neuroops-system"
@@ -290,6 +291,35 @@ var _ = Describe("PodWatcher in dry-run mode", func() {
 		Expect(rec.Events).To(BeEmpty())
 	})
 
+	It("stores a report, and reports a new revision as a new incident", func() {
+		createNamespace("oom-revision", true)
+		createPolicyWith("report-policy", remediationv1alpha1.RemediationPolicySpec{Mode: remediationv1alpha1.ModeDryRun})
+		key := createOOMKilledPod("oom-revision", nil)
+		watcher, _ := newWatcher()
+		store := &fakeReports{}
+		watcher.Reports, watcher.MemoryUSDPerGiBHour = store, 0.001
+
+		reconcileTwice := func() {
+			for range 2 {
+				_, err := watcher.Reconcile(ctx, reconcile.Request{NamespacedName: key})
+				Expect(err).NotTo(HaveOccurred())
+			}
+		}
+		reconcileTwice()
+		Expect(store.reports).To(HaveLen(1))
+		Expect(store.reports[0].Result).To(Equal("reported"))
+		Expect(store.reports[0].Changes).NotTo(BeEmpty())
+
+		var list appsv1.DeploymentList
+		Expect(k8sClient.List(ctx, &list, client.InNamespace("oom-revision"))).To(Succeed())
+		Expect(list.Items).To(HaveLen(1))
+		d := &list.Items[0]
+		metav1.SetMetaDataAnnotation(&d.ObjectMeta, revisionAnnotation, "2")
+		Expect(k8sClient.Update(ctx, d)).To(Succeed())
+		reconcileTwice()
+		Expect(store.reports).To(HaveLen(2))
+	})
+
 	It("rate-limits pull requests per namespace and audits every decision", func() {
 		createNamespace("oom-ratelimit", true)
 		secret := &corev1.Secret{
@@ -375,3 +405,10 @@ var _ = Describe("pull request helpers", func() {
 		Expect(branchName(f)).To(Equal("neuroops/oomkill-demo-api-v2-web"))
 	})
 })
+
+type fakeReports struct{ reports []reports.Report }
+
+func (f *fakeReports) Put(_ context.Context, r reports.Report) error {
+	f.reports = append(f.reports, r)
+	return nil
+}

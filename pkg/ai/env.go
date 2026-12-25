@@ -6,6 +6,8 @@ import (
 	"os"
 	"strconv"
 	"time"
+
+	"github.com/SamyBaouche/neuroops/pkg/awsauth"
 )
 
 // FromEnv builds the advisor from the NEUROOPS_AI_* variables set by the Helm
@@ -48,7 +50,7 @@ func FromEnv() (*Advisor, error) {
 	switch provider {
 	case "bedrock":
 		a.Backend = &Bedrock{Region: os.Getenv("NEUROOPS_AI_REGION"), Model: model, MaxTokens: maxTokens,
-			HTTP: client, Credentials: EnvCredentials(client)}
+			HTTP: client, Credentials: awsauth.EnvCredentials(client)}
 	case "ollama":
 		a.Backend = &Ollama{URL: os.Getenv("NEUROOPS_AI_OLLAMA_URL"), Model: model, MaxTokens: maxTokens, HTTP: client}
 	default:

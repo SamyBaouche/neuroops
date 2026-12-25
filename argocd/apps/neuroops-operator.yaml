@@ -14,7 +14,7 @@ spec:
   source:
     repoURL: ghcr.io/samybaouche/charts
     chart: neuroops
-    targetRevision: 0.10.0
+    targetRevision: 0.11.0
     helm:
       valuesObject:
         slack:
@@ -23,6 +23,14 @@ spec:
         ai:
           enabled: true
           monthlyBudgetUSD: 1
+        clusterName: neuroops-demo
+        # Created by terraform/envs/global (make tf-global).
+        reports:
+          s3:
+            bucket: neuroops-reports-554448410739
+        # Same price as argocd/apps/opencost.yaml.
+        cost:
+          memoryUSDPerGiBHour: 0.001
         externalSecrets:
           enabled: true
         metrics:

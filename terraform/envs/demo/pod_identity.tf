@@ -86,6 +86,20 @@ resource "aws_iam_role_policy" "neuroops_bedrock" {
   policy = data.aws_iam_policy_document.neuroops_bedrock.json
 }
 
+# Incident reports: write only. The operator cannot list, read or delete them.
+data "aws_iam_policy_document" "neuroops_reports" {
+  statement {
+    actions   = ["s3:PutObject"]
+    resources = ["arn:aws:s3:::neuroops-reports-${data.aws_caller_identity.current.account_id}/incidents/*"]
+  }
+}
+
+resource "aws_iam_role_policy" "neuroops_reports" {
+  name   = "write-incident-reports"
+  role   = aws_iam_role.neuroops.id
+  policy = data.aws_iam_policy_document.neuroops_reports.json
+}
+
 resource "aws_eks_pod_identity_association" "neuroops" {
   cluster_name    = module.eks.cluster_name
   namespace       = "neuroops-system"

@@ -15,3 +15,7 @@ output "plan_role_arn" {
 output "secret_names" {
   value = keys(aws_secretsmanager_secret.app)
 }
+
+output "reports_bucket" {
+  value = aws_s3_bucket.reports.bucket
+}

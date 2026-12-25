@@ -18,6 +18,7 @@ type fakeGitHub struct {
 	mu          sync.Mutex
 	openPRs     []string
 	branchTaken bool
+	reset       map[string]any
 	committed   string
 	prBody      map[string]string
 	calls       []string
@@ -52,6 +53,10 @@ func (f *fakeGitHub) handler(t *testing.T) http.Handler {
 				return
 			}
 			w.WriteHeader(http.StatusCreated)
+		case r.Method == http.MethodPatch &&
+			r.URL.Path == "/repos/acme/infra/git/refs/heads/neuroops/oomkill-demo-api-api":
+			_ = json.NewDecoder(r.Body).Decode(&f.reset)
+			reply(map[string]any{})
 		case r.Method == http.MethodPut && r.URL.Path == "/repos/acme/infra/contents/charts/api/values.yaml":
 			var in map[string]string
 			_ = json.NewDecoder(r.Body).Decode(&in)
@@ -120,11 +125,14 @@ func TestOpenReturnsTheExistingPR(t *testing.T) {
 	}
 }
 
-func TestOpenReusesALeftoverBranch(t *testing.T) {
+func TestOpenResetsALeftoverBranch(t *testing.T) {
 	f := &fakeGitHub{branchTaken: true}
 	open(t, f)
-	if !strings.HasPrefix(f.committed, "file-neuroops/oomkill-demo-api-api|") {
-		t.Errorf("commit should be based on the branch's file, got %q", f.committed)
+	if f.reset["sha"] != "base123" || f.reset["force"] != true {
+		t.Errorf("the branch should start again from the base, got %v", f.reset)
+	}
+	if !strings.HasPrefix(f.committed, "file-main|") {
+		t.Errorf("commit should be based on the base branch's file, got %q", f.committed)
 	}
 }
 

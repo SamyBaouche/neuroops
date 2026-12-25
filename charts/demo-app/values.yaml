@@ -12,6 +12,9 @@ image:
 imagePullSecrets: [{name: awsecr-cred}]
 # Ignored while the HPA is enabled: the HPA owns the replica count.
 replicaCount: 1
+# How long a rollout may make no progress before Kubernetes calls it stuck, which
+# is when NeuroOps reacts. Not used by the canary (rollout.enabled).
+progressDeadlineSeconds: 600
 containerPort: 8080
 # The memory limit is what /oom hits. NeuroOps raises it by pull request
 # when the container is OOMKilled.

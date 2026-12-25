@@ -114,7 +114,7 @@ func (g *GitHub) Open(ctx context.Context, req Request) (Result, error) {
 		}
 	}
 
-	// 4. Branch (a leftover branch from a closed PR is reused).
+	// 4. Branch (a leftover branch from a closed or merged PR is reused).
 	err = g.do(ctx, req.Token, http.MethodPost, repo+"/git/refs",
 		map[string]string{"ref": "refs/heads/" + req.Branch, "sha": ref.Object.SHA}, nil)
 	if err != nil {
@@ -123,15 +123,11 @@ func (g *GitHub) Open(ctx context.Context, req Request) (Result, error) {
 		if !errors.As(err, &apiErr) || apiErr.Status != http.StatusUnprocessableEntity {
 			return Result{}, fmt.Errorf("create branch %s: %w", req.Branch, err)
 		}
-		// Commit on top of the version of the file the branch holds.
-		var current struct {
-			SHA string `json:"sha"`
+		// Its old commits may conflict with the base branch: start again from the base.
+		if err := g.do(ctx, req.Token, http.MethodPatch, repo+"/git/refs/heads/"+req.Branch,
+			map[string]any{"sha": ref.Object.SHA, "force": true}, nil); err != nil {
+			return Result{}, fmt.Errorf("reset branch %s: %w", req.Branch, err)
 		}
-		branchFile := contentsPath + "?ref=" + url.QueryEscape(req.Branch)
-		if err := g.do(ctx, req.Token, http.MethodGet, branchFile, nil, &current); err != nil {
-			return Result{}, fmt.Errorf("read %s on %s: %w", req.Path, req.Branch, err)
-		}
-		file.SHA = current.SHA
 	}
 
 	// 5. Commit.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -11,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/SamyBaouche/neuroops/pkg/awsauth"
 )
 
 type fakeBackend struct {
@@ -128,20 +131,6 @@ func TestRedact(t *testing.T) {
 	}
 }
 
-// The expected signature comes from botocore, the AWS reference in Python.
-func TestSignMatchesBotocore(t *testing.T) {
-	body := []byte(`{"a":1}`)
-	req, _ := http.NewRequest(http.MethodPost, "https://bedrock-runtime.us-east-1.amazonaws.com/model/"+
-		escapeSegment("us.amazon.nova-2-lite-v1:0")+"/converse", nil)
-	req.Header.Set("Content-Type", "application/json")
-	sign(req, body, Credentials{AccessKeyID: "AKIDEXAMPLE", SecretAccessKey: "secret", SessionToken: "session"},
-		"us-east-1", "bedrock", time.Date(2026, 12, 24, 19, 8, 40, 0, time.UTC))
-	const want = "Signature=73c65f23cf65fc915a0e23ea679df2b1e53182ebf1eb8be28715a8bab25b4a14"
-	if got := req.Header.Get("Authorization"); !strings.HasSuffix(got, want) {
-		t.Errorf("got  %s\nwant ...%s", got, want)
-	}
-}
-
 func TestBedrockWithPodIdentity(t *testing.T) {
 	var credentialCalls int
 	mux := http.NewServeMux()
@@ -174,7 +163,7 @@ func TestBedrockWithPodIdentity(t *testing.T) {
 	t.Setenv("AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE", file)
 
 	b := &Bedrock{Region: "us-east-1", Model: "us.amazon.nova-2-lite-v1:0", MaxTokens: 10, Endpoint: srv.URL,
-		Credentials: EnvCredentials(nil)}
+		Credentials: awsauth.EnvCredentials(nil)}
 	for range 2 {
 		text, usage, err := b.Complete(context.Background(), "s", "u")
 		if err != nil || text != "hi" || usage != (Usage{3, 1}) {
@@ -203,6 +192,65 @@ func TestOllama(t *testing.T) {
 	text, usage, err := (&Ollama{URL: srv.URL + "/", Model: "m"}).Complete(context.Background(), "s", "u")
 	if err != nil || text != "hi" || usage != (Usage{5, 2}) {
 		t.Errorf("got %q %+v %v", text, usage, err)
+	}
+}
+
+// Both backends must behave the same: the advisor does not know which one answers.
+func TestBackendsBehaveTheSame(t *testing.T) {
+	answer, _ := json.Marshal(goodAnswer)
+	creds := func(context.Context) (awsauth.Credentials, error) {
+		return awsauth.Credentials{AccessKeyID: "AKIAX", SecretAccessKey: "s"}, nil
+	}
+	backends := map[string]struct {
+		reply string
+		build func(url string) Backend
+	}{
+		"bedrock": {
+			reply: `{"output":{"message":{"content":[{"text":` + string(answer) +
+				`}]}},"usage":{"inputTokens":9,"outputTokens":3}}`,
+			build: func(url string) Backend {
+				return &Bedrock{Region: "us-east-1", Model: "m", MaxTokens: 10, Endpoint: url, Credentials: creds}
+			},
+		},
+		"ollama": {
+			reply: `{"message":{"content":` + string(answer) + `},"prompt_eval_count":9,"eval_count":3}`,
+			build: func(url string) Backend { return &Ollama{URL: url, Model: "m", MaxTokens: 10} },
+		},
+	}
+	for name, b := range backends {
+		t.Run(name, func(t *testing.T) {
+			status, reply, sent := http.StatusOK, b.reply, ""
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				raw, _ := io.ReadAll(r.Body)
+				sent = string(raw)
+				w.WriteHeader(status)
+				_, _ = w.Write([]byte(reply))
+			}))
+			defer srv.Close()
+			advisor := &Advisor{Backend: b.build(srv.URL), Timeout: time.Second}
+
+			advice, err := advisor.Advise(context.Background(), incident())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if advice.Category != "bad_probe" || advice.Usage != (Usage{9, 3}) || len(advice.Changes) != 1 ||
+				advice.Changes[0].To != "/ready" {
+				t.Errorf("advice = %+v", advice)
+			}
+			if strings.Contains(sent, dummy) {
+				t.Error("the password reached the model")
+			}
+
+			reply = strings.ReplaceAll(b.reply, "bad_probe", "gremlins")
+			if _, err := advisor.Advise(context.Background(), incident()); err == nil {
+				t.Error("want an error for an unknown category")
+			}
+			status, reply = http.StatusTooManyRequests, `{"message":"slow down"}`
+			if _, err := advisor.Advise(context.Background(), incident()); err == nil ||
+				!strings.Contains(err.Error(), "slow down") {
+				t.Errorf("want the provider's message, got %v", err)
+			}
+		})
 	}
 }
 
