@@ -53,7 +53,7 @@ ai:
 ## See it live
 
 ```bash
-make ai-demo    # breaks a readiness probe on the cluster, prints the diagnosis and the fix
+kubectl neuroops demo    # or make ai-demo: breaks an app, shows the diagnosis, applies the fix
 ```
 
 ## Check the quality

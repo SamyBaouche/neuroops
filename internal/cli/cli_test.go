@@ -87,7 +87,7 @@ func TestFind(t *testing.T) {
 
 func TestWriteIncidents(t *testing.T) {
 	var b bytes.Buffer
-	if err := WriteIncidents(&b, FromEvents(sampleEvents()), FormatTable, now); err != nil {
+	if err := WriteIncidents(&b, Theme{}, FromEvents(sampleEvents()), FormatTable, now); err != nil {
 		t.Fatal(err)
 	}
 	out := b.String()
@@ -99,7 +99,7 @@ func TestWriteIncidents(t *testing.T) {
 	}
 
 	b.Reset()
-	if err := WriteIncidents(&b, FromEvents(sampleEvents()), FormatJSON, now); err != nil {
+	if err := WriteIncidents(&b, Theme{}, FromEvents(sampleEvents()), FormatJSON, now); err != nil {
 		t.Fatal(err)
 	}
 	var decoded []Incident
@@ -108,7 +108,7 @@ func TestWriteIncidents(t *testing.T) {
 	}
 
 	b.Reset()
-	_ = WriteIncidents(&b, nil, FormatTable, now)
+	_ = WriteIncidents(&b, Theme{}, nil, FormatTable, now)
 	if !strings.Contains(b.String(), "No incidents") {
 		t.Errorf("empty output = %q", b.String())
 	}
@@ -117,7 +117,7 @@ func TestWriteIncidents(t *testing.T) {
 func TestExplain(t *testing.T) {
 	inc := FromEvents(sampleEvents())[1]
 	var b bytes.Buffer
-	if err := Explain(&b, inc, FormatTable, now); err != nil {
+	if err := Explain(&b, Theme{}, inc, FormatTable, now); err != nil {
 		t.Fatal(err)
 	}
 	out := b.String()
@@ -172,9 +172,9 @@ func TestLoadWithFakeClient(t *testing.T) {
 	if p := policies[0]; p.Mode != "dry-run" || p.Namespaces != "neuroops.io/enabled=true" || p.LastResult != "reported" {
 		t.Errorf("policy = %+v", p)
 	}
-	frame, err := Frame(context.Background(), c, "", now)
-	if err != nil || !strings.Contains(frame, "Incidents (2)") || !strings.Contains(frame, "Policies (1)") {
-		t.Errorf("frame = %q, %v", frame, err)
+	snap := Load(context.Background(), c, "")
+	if snap.Err != nil || len(snap.Incidents) != 2 || len(snap.Policies) != 1 {
+		t.Errorf("snapshot = %+v", snap)
 	}
 }
 
@@ -186,10 +186,10 @@ func TestAdviceIsShownButIsNotAStatus(t *testing.T) {
 		t.Fatalf("incident = %+v", web)
 	}
 	var b bytes.Buffer
-	if err := Explain(&b, web, FormatTable, now); err != nil {
+	if err := Explain(&b, Theme{}, web, FormatTable, now); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"AI advisor", "the tag has a typo", "2. Merge"} {
+	for _, want := range []string{"AI diagnosis", "90% confident", "the tag has a typo", "2. Merge"} {
 		if !strings.Contains(b.String(), want) {
 			t.Errorf("explain lacks %q:\n%s", want, b.String())
 		}

@@ -269,7 +269,7 @@ gameday: ## Inject the 4 failures in a throwaway namespace and measure NeuroOps'
 
 .PHONY: ai-demo
 ai-demo: ## Break a readiness probe and show the AI diagnosis and proposed fix (about 2 min).
-	@./scripts/ai-demo.sh
+	@go run ./cmd/kubectl-neuroops demo
 
 .PHONY: karpenter-demo
 karpenter-demo: ## Ask for more CPU than the nodes have, and time Karpenter adding then removing a Spot node (about 5 min).
