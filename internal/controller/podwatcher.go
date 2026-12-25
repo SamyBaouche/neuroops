@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -196,7 +197,7 @@ func (r *PodWatcher) report(
 		out = outcome{reason: ReasonRemediationRefused, result: "refused", message: plan.RefusedReason}
 	case plan.ReportOnly:
 		// A diagnosis has nothing to change in Git: report it in every mode.
-		out = outcome{reason: ReasonDiagnosis, result: "diagnosed", message: plan.Summary}
+		out = outcome{reason: ReasonDiagnosis, result: resultDiagnosed, message: plan.Summary}
 	case wantsPR && !r.rateLimiter().allow(f.Workload.Namespace, prLimit):
 		out = outcome{reason: ReasonRemediationRefused, result: "rate-limited", message: fmt.Sprintf(
 			"guardrail: already %d pull requests in namespace %s in the last hour: %s",
@@ -230,7 +231,7 @@ func (r *PodWatcher) report(
 			f.Reason, f.Workload.String(), f.Container, out.message)
 		if out.url != "" {
 			text += "\nReview: " + out.url
-		} else if (out.result == "reported" || out.result == "diagnosed") && plan.Explanation != "" {
+		} else if (out.result == "reported" || out.result == resultDiagnosed) && plan.Explanation != "" {
 			text += "\n\n" + plan.Explanation
 		}
 		if plan.Advice != "" {
@@ -347,6 +348,10 @@ func (r *PodWatcher) openPullRequest(
 		Token:      token,
 		Labels:     prLabels,
 	})
+	if errors.Is(err, gitops.ErrNoChange) {
+		return outcome{reason: ReasonDiagnosis, result: resultDiagnosed,
+			message: "Already fixed in " + valuesPath + " on " + baseBranch + ", waiting for the GitOps controller to deploy it"}
+	}
 	if err != nil {
 		return fail("could not open the pull request: %v", err)
 	}
@@ -571,6 +576,9 @@ func (r *PodWatcher) podsOfStuckDeployment(ctx context.Context, obj client.Objec
 	}
 	return reqs
 }
+
+// resultDiagnosed is the outcome when there is nothing to change.
+const resultDiagnosed = "diagnosed"
 
 // resultPROpened is the outcome when a pull request is open for the fix.
 const resultPROpened = "pr-opened"

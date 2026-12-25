@@ -1,9 +1,11 @@
 package gitops_test
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -19,6 +21,9 @@ type fakeGitHub struct {
 	openPRs     []string
 	branchTaken bool
 	reset       map[string]any
+	emptyPR     bool   // the open pull request changes nothing
+	closed      bool   // it was closed
+	memory      string // the value on the base branch, 256Mi by default
 	committed   string
 	prBody      map[string]string
 	calls       []string
@@ -36,15 +41,25 @@ func (f *fakeGitHub) handler(t *testing.T) http.Handler {
 		reply := func(v any) { _ = json.NewEncoder(w).Encode(v) }
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/repos/acme/infra/pulls":
-			var out []map[string]string
+			var out []map[string]any
 			for _, u := range f.openPRs {
-				out = append(out, map[string]string{"html_url": u})
+				out = append(out, map[string]any{"html_url": u, "number": 3})
 			}
 			reply(out)
+		case r.Method == http.MethodGet && r.URL.Path == "/repos/acme/infra/pulls/3":
+			files := 1
+			if f.emptyPR {
+				files = 0
+			}
+			reply(map[string]int{"changed_files": files})
+		case r.Method == http.MethodPatch && r.URL.Path == "/repos/acme/infra/pulls/3":
+			f.closed = true
+			reply(map[string]any{})
 		case r.Method == http.MethodGet && r.URL.Path == "/repos/acme/infra/git/ref/heads/main":
 			reply(map[string]any{"object": map[string]string{"sha": "base123"}})
 		case r.Method == http.MethodGet && r.URL.Path == "/repos/acme/infra/contents/charts/api/values.yaml":
-			content := base64.StdEncoding.EncodeToString([]byte("resources:\n  limits:\n    memory: 256Mi\n"))
+			values := "resources:\n  limits:\n    memory: " + cmp.Or(f.memory, "256Mi") + "\n"
+			content := base64.StdEncoding.EncodeToString([]byte(values))
 			reply(map[string]string{"sha": "file-" + r.URL.Query().Get("ref"), "content": content})
 		case r.Method == http.MethodPost && r.URL.Path == "/repos/acme/infra/git/refs":
 			if f.branchTaken {
@@ -120,8 +135,34 @@ func TestOpenReturnsTheExistingPR(t *testing.T) {
 	if !res.AlreadyOpen || res.URL != "https://github.com/acme/infra/pull/3" {
 		t.Fatalf("result = %+v", res)
 	}
-	if len(f.calls) != 1 {
+	if len(f.calls) != 2 || f.closed {
 		t.Errorf("nothing should be pushed when a PR is open, calls = %v", f.calls)
+	}
+}
+
+// Seen on EKS: an empty pull request was handed out again for the next failure.
+func TestOpenReplacesAnEmptyPR(t *testing.T) {
+	f := &fakeGitHub{openPRs: []string{"https://github.com/acme/infra/pull/3"}, emptyPR: true, branchTaken: true}
+	res := open(t, f)
+	if !f.closed || res.AlreadyOpen || res.URL != "https://github.com/acme/infra/pull/7" {
+		t.Errorf("closed = %v, result = %+v", f.closed, res)
+	}
+	if !strings.Contains(f.committed, "memory: 384Mi") {
+		t.Errorf("committed = %q", f.committed)
+	}
+}
+
+func TestOpenDoesNothingWhenAlreadyFixed(t *testing.T) {
+	f := &fakeGitHub{memory: "384Mi"}
+	srv := httptest.NewServer(f.handler(t))
+	defer srv.Close()
+	g := gitops.NewGitHub()
+	g.BaseURL = srv.URL
+	if _, err := g.Open(context.Background(), request()); !errors.Is(err, gitops.ErrNoChange) {
+		t.Errorf("err = %v, want ErrNoChange", err)
+	}
+	if f.committed != "" || f.prBody != nil {
+		t.Errorf("nothing should be pushed: %q, %v", f.committed, f.prBody)
 	}
 }
 

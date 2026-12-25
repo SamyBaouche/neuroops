@@ -64,7 +64,13 @@ func New(reader client.Reader) *Remediator { return &Remediator{Reader: reader} 
 func (r *Remediator) Name() string { return Name }
 
 // Stuck reports whether a Deployment's rollout passed its progress deadline.
+//
+// Right after a change, the conditions still describe the previous version until
+// the Deployment controller has seen the new one: they say nothing yet.
 func Stuck(d *appsv1.Deployment) (bool, string) {
+	if d.Status.ObservedGeneration < d.Generation {
+		return false, ""
+	}
 	for _, c := range d.Status.Conditions {
 		if c.Type == appsv1.DeploymentProgressing && c.Status == corev1.ConditionFalse &&
 			c.Reason == ReasonDeadlineExceeded {
