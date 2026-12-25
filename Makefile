@@ -220,6 +220,10 @@ cli: ## Build kubectl-neuroops into bin/ (then: export PATH=$$PWD/bin:$$PATH; ku
 gameday: ## Inject the 4 failures in a throwaway namespace and measure NeuroOps' time to detect (report in docs/gameday).
 	./scripts/gameday.sh
 
+.PHONY: ai-demo
+ai-demo: ## Break a readiness probe and show the AI diagnosis and proposed fix (about 2 min).
+	@./scripts/ai-demo.sh
+
 .PHONY: promote
 promote: ## Promote what staging runs to prod (asks for approval in GitHub, then opens the PR). TAG=<sha> to pick one.
 	gh workflow run promote.yml -f tag="$(TAG)"
