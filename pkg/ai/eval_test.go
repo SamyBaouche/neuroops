@@ -14,6 +14,8 @@ import (
 type evalCase struct {
 	ExpectCategories []string `json:"expectCategories"`
 	ExpectChange     string   `json:"expectChange"`
+	// MaxConfidence, when set, checks that the model admits what it cannot know.
+	MaxConfidence float64 `json:"maxConfidence,omitempty"`
 	Incident         Incident `json:"incident"`
 }
 
@@ -88,11 +90,14 @@ func TestEval(t *testing.T) {
 		if c.ExpectChange != "" {
 			ok = ok && slices.ContainsFunc(adv.Changes, func(ch Change) bool { return ch.Key == c.ExpectChange })
 		}
+		if c.MaxConfidence > 0 {
+			ok = ok && adv.Confidence <= c.MaxConfidence && len(adv.Changes) == 0
+		}
 		result := "FAIL"
 		if ok {
 			result, passed = "pass", passed+1
 		} else {
-			t.Errorf("%s: got %s (%s), want %s", name, adv.Category, adv.RootCause, expected)
+			t.Errorf("%s: got %s at %.2f (%s), want %s", name, adv.Category, adv.Confidence, adv.RootCause, expected)
 		}
 		total += adv.CostUSD
 		t.Logf("%s: %s\n  steps: %s", name, adv.RootCause, strings.Join(adv.Steps, " | "))

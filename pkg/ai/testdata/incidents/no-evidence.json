@@ -1,0 +1,29 @@
+{
+  "expectCategories": [
+    "unknown"
+  ],
+  "expectChange": "",
+  "maxConfidence": 0.6,
+  "incident": {
+    "namespace": "shop",
+    "workload": "shop/Deployment/api",
+    "container": "api",
+    "reason": "CrashLoopBackOff",
+    "ruleResult": "no previous revision to roll back to: this needs a human",
+    "status": "ready: false; restarts: 7; waiting: CrashLoopBackOff; last exit: Error (exit 1)",
+    "spec": "{\"image.repository\":\"shop/api\",\"image.tag\":\"v1.8.0\",\"resources.limits.memory\":\"128Mi\",\"readinessProbe.httpGet.path\":\"/ready\"}",
+    "lastChange": "none",
+    "events": [
+      "BackOff: Back-off restarting failed container api (x31)"
+    ],
+    "logs": "",
+    "editable": {
+      "image.tag": "v1.8.0",
+      "resources.limits.memory": "128Mi",
+      "readinessProbe.httpGet.path": "/ready"
+    },
+    "knownTags": [
+      "v1.8.0"
+    ]
+  }
+}
