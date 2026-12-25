@@ -1,0 +1,13 @@
+name: Feature request or question
+description: An idea, or something the docs do not answer
+labels: [question]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+    validations: { required: true }
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea, if you have one

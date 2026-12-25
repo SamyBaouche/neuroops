@@ -1,0 +1,22 @@
+name: New failure to detect
+description: A Kubernetes failure NeuroOps should recognize
+labels: [enhancement]
+body:
+  - type: textarea
+    id: failure
+    attributes:
+      label: The failure
+      description: What it looks like (pod status, events) and how to cause it.
+    validations: { required: true }
+  - type: textarea
+    id: fix
+    attributes:
+      label: What a human does today
+      description: Is there one safe fix, or does it depend? A diagnosis alone is fine.
+    validations: { required: true }
+  - type: checkboxes
+    id: willing
+    attributes:
+      label: Contribution
+      options:
+        - label: I would like to write it (see docs/write-a-remediator.md)

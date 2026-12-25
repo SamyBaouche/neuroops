@@ -1,0 +1,27 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Commands or a small manifest. Remove any secret.
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Version and cluster
+      placeholder: "NeuroOps 0.10.0, kind, Kubernetes 1.37"
+    validations: { required: true }
+  - type: textarea
+    id: logs
+    attributes:
+      label: Events and operator logs
+      description: "kubectl get events -A | grep NeuroOps, and kubectl logs -n neuroops-system deploy/neuroops"
+      render: text
