@@ -7,6 +7,14 @@ rules:
 - apiGroups:
   - ""
   resources:
+  - events
+  verbs:
+  - create
+  - list
+  - patch
+- apiGroups:
+  - ""
+  resources:
   - namespaces
   - pods
   verbs:
@@ -15,12 +23,10 @@ rules:
   - watch
 - apiGroups:
   - ""
-  - events.k8s.io
   resources:
-  - events
+  - pods/log
   verbs:
-  - create
-  - patch
+  - get
 - apiGroups:
   - apps
   resources:
@@ -30,6 +36,13 @@ rules:
   - get
   - list
   - watch
+- apiGroups:
+  - events.k8s.io
+  resources:
+  - events
+  verbs:
+  - create
+  - patch
 - apiGroups:
   - monitoring.coreos.com
   resources:

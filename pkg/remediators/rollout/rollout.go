@@ -42,7 +42,10 @@ const (
 )
 
 // handledElsewhere are waiting reasons that another remediator owns.
-var handledElsewhere = []string{"CrashLoopBackOff", "ImagePullBackOff", "ErrImagePull", "InvalidImageName"}
+var handledElsewhere = []string{
+	"CrashLoopBackOff", "ImagePullBackOff", "ErrImagePull", "InvalidImageName",
+	"CreateContainerConfigError", "CreateContainerError", "RunContainerError",
+}
 
 // Remediator implements remediator.Remediator for stuck rollouts.
 type Remediator struct {
@@ -234,17 +237,10 @@ func equalContainer(a, b corev1.Container) bool {
 func (r *Remediator) lastTwoRevisions(
 	ctx context.Context, d *appsv1.Deployment,
 ) (current, previous *appsv1.ReplicaSet, err error) {
-	var list appsv1.ReplicaSetList
-	if err := r.Reader.List(ctx, &list, client.InNamespace(d.Namespace)); err != nil {
-		return nil, nil, fmt.Errorf("list replicasets: %w", err)
+	owned, err := Revisions(ctx, r.Reader, d.Namespace, d.Name)
+	if err != nil {
+		return nil, nil, err
 	}
-	var owned []*appsv1.ReplicaSet
-	for i := range list.Items {
-		if ownedBy(&list.Items[i], d.Name) && revision(&list.Items[i]) > 0 {
-			owned = append(owned, &list.Items[i])
-		}
-	}
-	slices.SortFunc(owned, func(a, b *appsv1.ReplicaSet) int { return revision(b) - revision(a) })
 	if len(owned) > 0 {
 		current = owned[0]
 	}
@@ -252,6 +248,22 @@ func (r *Remediator) lastTwoRevisions(
 		previous = owned[1]
 	}
 	return current, previous, nil
+}
+
+// Revisions returns the ReplicaSets of a Deployment, newest revision first.
+func Revisions(ctx context.Context, reader client.Reader, namespace, deployment string) ([]*appsv1.ReplicaSet, error) {
+	var list appsv1.ReplicaSetList
+	if err := reader.List(ctx, &list, client.InNamespace(namespace)); err != nil {
+		return nil, fmt.Errorf("list replicasets: %w", err)
+	}
+	var owned []*appsv1.ReplicaSet
+	for i := range list.Items {
+		if ownedBy(&list.Items[i], deployment) && revision(&list.Items[i]) > 0 {
+			owned = append(owned, &list.Items[i])
+		}
+	}
+	slices.SortFunc(owned, func(a, b *appsv1.ReplicaSet) int { return revision(b) - revision(a) })
+	return owned, nil
 }
 
 func handledByAnother(pod *corev1.Pod) bool {

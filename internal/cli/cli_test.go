@@ -177,3 +177,21 @@ func TestLoadWithFakeClient(t *testing.T) {
 		t.Errorf("frame = %q, %v", frame, err)
 	}
 }
+
+func TestAdviceIsShownButIsNotAStatus(t *testing.T) {
+	events := append(sampleEvents(), event("e5", "staging", "web", "NeuroOpsAdvice",
+		"[imagepull] Cause (90% confident): the tag has a typo || Fix the tag in Git || Merge (policy default, mode pr)", 0))
+	web := FromEvents(events)[0]
+	if web.Workload != "Deployment/web" || web.Status != "diagnosed" || web.Count != 1 || len(web.Advice) != 3 {
+		t.Fatalf("incident = %+v", web)
+	}
+	var b bytes.Buffer
+	if err := Explain(&b, web, FormatTable, now); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"AI advisor", "the tag has a typo", "2. Merge"} {
+		if !strings.Contains(b.String(), want) {
+			t.Errorf("explain lacks %q:\n%s", want, b.String())
+		}
+	}
+}

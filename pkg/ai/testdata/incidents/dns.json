@@ -1,0 +1,31 @@
+{
+  "expectCategories": [
+    "dependency_unavailable",
+    "bad_configuration"
+  ],
+  "expectChange": "",
+  "incident": {
+    "namespace": "shop",
+    "workload": "shop/Deployment/api",
+    "container": "api",
+    "reason": "CrashLoopBackOff",
+    "ruleResult": "no previous revision to roll back to: this needs a human",
+    "status": "waiting: CrashLoopBackOff; restarts: 6; last exit: Error (exit 1)",
+    "spec": "{\"name\":\"api\",\"image\":\"shop/api:v1.8.0\",\"env\":[{\"name\":\"REDIS_ADDR\",\"value\":\"redis.cache.svc.cluster.local:6379\"}]}",
+    "lastChange": "none",
+    "events": [
+      "Back-off restarting failed container api"
+    ],
+    "logs": "{\"level\":\"error\",\"msg\":\"redis ping failed\",\"err\":\"dial tcp: lookup redis.cache.svc.cluster.local on 172.20.0.10:53: no such host\"}\n{\"level\":\"fatal\",\"msg\":\"cannot start without cache\"}",
+    "editable": {
+      "image.tag": "v1.8.0",
+      "resources.limits.memory": "128Mi",
+      "resources.requests.memory": "64Mi",
+      "readinessProbe.httpGet.path": "/ready",
+      "readinessProbe.httpGet.port": "8080"
+    },
+    "knownTags": [
+      "v1.8.0"
+    ]
+  }
+}

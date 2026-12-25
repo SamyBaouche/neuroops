@@ -201,6 +201,15 @@ release: ## Tag and push a release: make release VERSION=v0.9.0 (release.yml bui
 dora-run: ## Run the DORA exporter locally on :9101 (GITHUB_TOKEN optional, raises the API rate limit).
 	go run ./cmd/dora-exporter
 
+.PHONY: eval
+eval: ## Send the recorded incidents to the real AI model (Bedrock, about 0.02 USD) and write docs/ai-eval.md.
+	@eval "$$(aws configure export-credentials --format env)" && \
+	NEUROOPS_EVAL=1 NEUROOPS_EVAL_REPORT="$(CURDIR)/docs/ai-eval.md" \
+	NEUROOPS_AI_PROVIDER=$${NEUROOPS_AI_PROVIDER:-bedrock} NEUROOPS_AI_REGION=$(AWS_REGION) \
+	NEUROOPS_AI_MODEL=$${NEUROOPS_AI_MODEL:-us.amazon.nova-2-lite-v1:0} \
+	NEUROOPS_AI_INPUT_USD=0.33 NEUROOPS_AI_OUTPUT_USD=2.75 \
+	go test ./pkg/ai -run TestEval -count=1 -v
+
 .PHONY: cli
 cli: ## Build kubectl-neuroops into bin/ (then: export PATH=$$PWD/bin:$$PATH; kubectl neuroops incidents -A).
 	go build -o bin/kubectl-neuroops ./cmd/kubectl-neuroops

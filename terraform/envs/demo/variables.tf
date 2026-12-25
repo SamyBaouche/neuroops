@@ -23,3 +23,9 @@ variable "gitops_revision" {
   type        = string
   default     = "main"
 }
+
+variable "ai_model" {
+  description = "Bedrock model the AI advisor may call (without the us. profile prefix)"
+  type        = string
+  default     = "amazon.nova-2-lite-v1:0"
+}

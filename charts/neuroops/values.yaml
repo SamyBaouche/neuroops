@@ -97,12 +97,22 @@ dashboard:
 slo:
   enabled: true
 
-# AI-assisted diagnosis, off by default. Read by the operator from v0.9;
-# with enabled: false nothing leaves the cluster.
+# AI advisor, off by default: with enabled: false nothing leaves the cluster.
+# It explains each incident (root cause, evidence, steps) and, when no rule
+# covers the failure, may propose a change. Credentials found in logs and
+# settings are masked before the request. See docs/ai-advisor.md.
 ai:
   enabled: false
-  # bedrock or ollama
+  # bedrock (EKS Pod Identity, no key) or ollama (stays in your network)
   provider: bedrock
-  model: amazon.nova-lite-v1:0
+  model: us.amazon.nova-2-lite-v1:0
   region: us-east-1
   ollamaURL: http://ollama.ollama.svc:11434
+  timeoutSeconds: 30
+  maxTokens: 1200
+  # USD per million tokens, for the cost metric and the budget.
+  inputUSDPerMillion: 0.33
+  outputUSDPerMillion: 2.75
+  # No more AI calls once this much is spent in a calendar month (0: no cap).
+  # Counted in memory: a restart of the operator resets it.
+  monthlyBudgetUSD: 1
