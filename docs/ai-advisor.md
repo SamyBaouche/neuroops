@@ -50,6 +50,12 @@ ai:
   monthlyBudgetUSD: 1
 ```
 
+## See it live
+
+```bash
+make ai-demo    # breaks a readiness probe on the cluster, prints the diagnosis and the fix
+```
+
 ## Check the quality
 
 ```bash
