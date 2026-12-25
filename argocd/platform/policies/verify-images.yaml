@@ -17,9 +17,9 @@ spec:
   validationActions: [Deny]
   webhookConfiguration:
     timeoutSeconds: 30
-  autogen:
+  autogen: # none: "enabled: false" is not in the CRD of chart 3.10.0
     podControllers:
-      enabled: false
+      controllers: []
   evaluation:
     background:
       enabled: false
@@ -66,9 +66,9 @@ spec:
   validationActions: [Deny]
   webhookConfiguration:
     timeoutSeconds: 30
-  autogen:
+  autogen: # none: "enabled: false" is not in the CRD of chart 3.10.0
     podControllers:
-      enabled: false
+      controllers: []
   evaluation:
     background:
       enabled: false

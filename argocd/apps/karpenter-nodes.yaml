@@ -5,7 +5,9 @@ metadata:
   name: karpenter-nodes
   namespace: argocd
   annotations:
-    argocd.argoproj.io/sync-wave: "2"
+    # Same wave as the controller, with retries: a later wave would wait for every
+    # app of this one, and one unhealthy app would block the nodes.
+    argocd.argoproj.io/sync-wave: "1"
 spec:
   project: default
   source:
