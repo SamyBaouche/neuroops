@@ -16,3 +16,6 @@ alerting:
 loadgen:
   enabled: true
   intervalSeconds: 1
+readinessProbe:
+  httpGet:
+    path: /healthz/ready
