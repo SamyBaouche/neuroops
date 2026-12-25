@@ -1,244 +1,146 @@
 # NeuroOps
 
-A small Go API on Kubernetes that restarts itself when it fails, adds pods when CPU is high, and sends a Slack message when something breaks.
+**A Kubernetes operator that finds why a workload broke, explains it, and opens the pull request that fixes it.**
 
-[![Go 1.26](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)](examples/demo-app/go.mod)
-[![Kubernetes](https://img.shields.io/badge/Kubernetes-Minikube-326CE5?logo=kubernetes&logoColor=white)](charts/demo-app)
-[![Helm](https://img.shields.io/badge/Helm-chart-0F1689?logo=helm&logoColor=white)](charts/demo-app/Chart.yaml)
-[![Prometheus](https://img.shields.io/badge/Prometheus-alerts-E6522C?logo=prometheus&logoColor=white)](charts/demo-app/templates/prometheusrule.yaml)
-[![External Secrets](https://img.shields.io/badge/External_Secrets-AWS_Secrets_Manager-DD344C?logo=amazonaws)](docs/adr/0002-secrets-manager-external-secrets.md)
-[![CI](https://github.com/SamyBaouche/neuroops/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/SamyBaouche/neuroops/actions/workflows/ci-cd.yml)
+[![Operator CI](https://github.com/SamyBaouche/neuroops/actions/workflows/operator-ci.yml/badge.svg)](https://github.com/SamyBaouche/neuroops/actions/workflows/operator-ci.yml)
+[![Release](https://img.shields.io/github/v/release/SamyBaouche/neuroops)](https://github.com/SamyBaouche/neuroops/releases)
+[![License](https://img.shields.io/github/license/SamyBaouche/neuroops)](LICENSE)
+[![Docs](https://img.shields.io/badge/docs-website-1976d2)](https://samybaouche.github.io/neuroops/)
 
-Personal project by [Samy Baouche](https://github.com/SamyBaouche). I ran it on Minikube on my Mac (Apple Silicon, Docker driver, 4 CPU, 8 GB), not in production.
+A pod crashes at 3 AM. The alert says *what* is down. Someone still has to read the events, the logs and the last change, find
+the cause, and write the fix. NeuroOps does this part and stops there: **a human reviews and merges.**
 
+![The live view of kubectl neuroops: the list of incidents, and the AI diagnosis of the selected one with its confidence, the steps to fix it and the pull request](docs/images/cli-tui.svg)
 
-## Architecture on AWS
+*`kubectl neuroops tui`, with sample data.*
 
-[![NeuroOps on AWS](docs/architecture/aws-architecture.png)](docs/architecture/README.md)
-
-Decisions, trade-offs and what production would change: [docs/architecture](docs/architecture/README.md).
-Also: [decision records](docs/adr/README.md), [Well-Architected review](docs/well-architected.md),
-[threat model](docs/threat-model.md), [cost model](docs/aws-costs.md).
-
-## What it does
-
-The API is in `examples/demo-app/` (Go 1.26, port 8080):
-
-| Path | What it is for |
-| --- | --- |
-| `GET /` | normal traffic |
-| `GET /health` | Kubernetes liveness: "should this pod be restarted?" |
-| `GET /ready` | Kubernetes readiness: "can this pod take traffic?" |
-| `GET /fail` | turns the pod unhealthy until Kubernetes restarts it |
-| `GET /load` | uses CPU for about 5 seconds, to test autoscaling |
-| `GET /metrics` | Prometheus metrics |
-
-After `/fail`, `/` and `/ready` return 503 and `/health` returns 500. A restart clears that.
-
-Kubernetes checks `/ready` every 1 second. One failure removes the pod from the Service. It checks `/health` every 5 seconds and restarts the container after 2 failures. The Horizontal Pod Autoscaler keeps at least 2 pods and scales to 5 when CPU stays above 50%. Each pod asks for `100m` CPU and is capped at `500m` (`100m` = 0.1 CPU).
-
-Prometheus scrapes `/metrics`. Logs are JSON and go to Loki. Traces go to Tempo when tracing is turned on. Grafana shows all of that. Alertmanager posts to Slack. The Slack webhook is stored in AWS Secrets Manager, not in Git, and External Secrets copies it into the cluster.
-
-`kubectl neuroops` shows what the operator did, straight from the cluster:
-
-```bash
-kubectl krew install --manifest-url=https://github.com/SamyBaouche/neuroops/releases/latest/download/neuroops.yaml
-kubectl neuroops                     # every command
-kubectl neuroops doctor              # is NeuroOps installed and ready?
-kubectl neuroops demo                # breaks an app in its own namespace, and watch it get fixed
-kubectl neuroops tui -A              # full-screen live view
-kubectl neuroops explain <id>        # root cause, proposed change, timeline
-kubectl neuroops incidents -A        # for scripts: -o json
-```
-
-![The home screen: the NeuroOps logo in blue, and every command](docs/images/cli-home.svg)
-
-![The live view: a list of incidents, and the AI diagnosis of the selected one with its confidence, the steps to fix it and the pull request](docs/images/cli-tui.svg)
-
-*Sample data, drawn from the view's own tests.*
-
-## What I measured
-
-100 k6 clients calling `GET /` through `minikube service`. The failure tests used 2 replicas. Those runs used a local image, before GitOps was wired up.
-
-| Test | Requests | Errors | Availability | p99 |
-| --- | ---: | ---: | ---: | ---: |
-| 2 min, no failures | 2,006,660 | 0.00% | 100% | 31.9 ms |
-| 6 min, readiness probe every 5 s | 4,423,709 | 3.56% | 96.44% | 46.1 ms |
-| 6 min, readiness probe every 1 s, 10 failures | 2,677,076 | 2.22% | 97.78% | 84.4 ms |
-
-The first row was about 16,700 requests/s (p50 4.25 ms, p95 14.6 ms). Later tests were slower, around 6–7k requests/s, because the laptop and the tunnel were busy after about an hour. That is not a code change.
-
-On the last row, all 10 pods recovered by themselves. Time to Ready: average 19.1 s, min 11.8 s, p95 26.1 s.
-
-I missed my 99.5% availability target on both failure runs. Checking readiness every 1 s instead of every 5 s cut the error rate from 3.56% to 2.22%. The pod starts returning 503 right away, but Kubernetes only stops sending traffic after the next readiness check.
-
-Under CPU load the autoscaler went from 2 to 5 pods. Slack then got `NeuroOpsHPAAtMaxReplicas`, because 5 is the maximum. It also got `NeuroOpsPodRestarted` when a pod failed its liveness probe.
-
-![Grafana dashboard: about 9.7k req/s on the hour, p99 4.95 ms, 5 pods, 5 restarts. The HPA line goes up to 5. This hour shows 0% 5xx. The error rates in the table are from the k6 runs, not from these tiles.](docs/images/grafana-dashboard.png)
-
-![Slack messages for a restarted pod and for the HPA sitting at 5 replicas.](docs/images/slack-alerts.png)
-
-![Alert rules in Grafana. They were not firing in this screenshot.](docs/images/alert-rules.png)
-
-![A JSON log in Loki, including a trace id.](docs/images/loki-logs.png)
-
-## How it is deployed
+## How it works
 
 ```mermaid
 flowchart LR
-  push[git push] --> test[GitHub Actions<br/>go test -race]
-  test --> image[buildx<br/>linux/amd64 + linux/arm64]
-  image --> ecr[ECR neuroops<br/>SHA + latest]
-  test --> bump[gitops-update<br/>yq values-staging.yaml]
-  bump --> commit["commit [skip ci]"]
-  commit --> argo[Argo CD<br/>auto-sync, prune, selfHeal]
-  ecr --> pods[Minikube pods]
-  argo --> pods
-  pods --> graf[Prometheus, Loki, Tempo, Grafana]
-  pods --> slack[Alertmanager to Slack]
-  sm[AWS Secrets Manager] --> eso[External Secrets] --> pods
+  pod[A workload fails] --> detect[Detect]
+  detect --> rule{Does a rule<br/>know the fix?}
+  rule -->|yes| guard[Guardrails]
+  rule -->|no| ai[AI diagnosis] --> guard
+  guard --> pr[Pull request]
+  pr --> human[Human review]
+  human --> argo[Argo CD deploys]
+  argo --> pod
 ```
 
-Prometheus, Loki, Tempo, and Grafana still run in the cluster. Alertmanager posts to Slack. The webhook comes from AWS Secrets Manager through External Secrets.
+| It detects | It proposes |
+| --- | --- |
+| OOMKilled | A higher memory limit, below the cap of the policy |
+| ImagePullBackOff | The closest existing tag, when it is a typo |
+| CrashLoopBackOff, stuck rollout | The image and resources of the previous revision |
+| Missing Secret or ConfigMap | A diagnosis: only you can create it |
+| What no rule covers, such as a wrong probe | With the AI on: the cause, the steps, and a change when it is sure enough |
 
-## Delivery and supply chain
+**Safe by default**
 
-Releases are tags: `make release VERSION=v0.9.0` builds multi-arch images on native arm64 runners, scans them with Trivy, signs them with cosign keyless, attests an SBOM and publishes the Helm chart to `oci://ghcr.io/samybaouche/charts/neuroops`. Kyverno only admits images signed by this repository's workflows. Terraform pull requests get a plan and a tfguard review as a comment. A small exporter turns the pipeline history into the four DORA metrics in Grafana. Details: [docs/delivery.md](docs/delivery.md).
+- Read-only on your workloads. The only way to change something is a pull request.
+- `dry-run` until you ask for pull requests. Caps on memory and replicas, three pull requests per hour, excluded namespaces.
+- The AI is optional and off by default. It has no access to the cluster, its answer goes through an allowlist, and logs are
+  redacted first. [How it is contained](docs/ai-advisor.md).
 
-Two environments: every merge reaches **staging** on its own; **prod** only moves through an approved promotion PR (`make promote`) and goes out as an Argo Rollouts canary that rolls itself back when the error ratio rises. Details: [docs/environments.md](docs/environments.md).
+## Try it in 5 minutes, for free
 
-SRE practice: one [runbook](docs/runbooks/) per failure, an [error budget policy](docs/error-budget-policy.md), and a game day (`make gameday`) that injects the four failures and measures NeuroOps' time to detect.
-
-## GitOps delivery (verified)
-
-A push to `main` is the deploy:
-
-1. GitHub Actions runs `go test -race`.
-2. `docker buildx` builds `linux/amd64` and `linux/arm64` and pushes both the commit SHA and `latest` to ECR repository `neuroops` (from `main` only; pull requests just build).
-3. The `gitops-update` job uses `yq` to set `image.tag` in `charts/demo-app/values-staging.yaml` (prod moves by promotion PR), then commits `chore(gitops): deploy <sha> [skip ci]`.
-4. Argo CD (App of Apps, `argocd/apps/`) syncs that commit on its own (`automated`, `prune`, `selfHeal`). On EKS, Terraform installs Argo CD and the root app; see [argocd/README.md](argocd/README.md).
-
-I checked this end to end. A commit that changed the root message was running in the pods. The image tag was the commit SHA `346bc1e`. I did not run `kubectl` or `helm` for that deploy. Commit to pods took about 10 minutes: CI about 8 minutes, mostly the arm64 build under QEMU, then Argo CD, which polls Git every 3 minutes.
-
-Git is the source of truth. `charts/demo-app/values.yaml` holds `hpa.minReplicas: 2`, `alerting.slack.enabled: true`, readiness every 1 second, and `imagePullSecrets`. Those are not `--set` flags.
-
-The ECR repository already existed outside Terraform. I brought it into state with `terraform import` and saw 0 drift. Terraform also sets a lifecycle policy that keeps the 30 most recent images. It still does not create a VPC or EKS.
-
-Minikube pulls the private image with the `registry-creds` addon. The chart references the `awsecr-cred` imagePullSecret. CI pushes with GitHub OIDC: a role trusted only for `main`, allowed to push to this one repository. No AWS keys are stored in GitHub.
-
-## Install the operator with Helm
-
-The operator chart lives in `charts/neuroops`: CRDs, least-privilege RBAC (read
-workloads, write only events, its own status and PrometheusRules), metrics,
-an optional ServiceMonitor and Grafana dashboard, and a default dry-run
-RemediationPolicy.
+You need Docker, [kind](https://kind.sigs.k8s.io/), `kubectl` and Helm.
 
 ```bash
-# on a local kind cluster, from a clone of this repo
-kind create cluster --name neuroops-dev
-make helm-kind KIND_DEV_CLUSTER=neuroops-dev
+kind create cluster --name neuroops-try
+helm install neuroops oci://ghcr.io/samybaouche/charts/neuroops -n neuroops-system --create-namespace --wait
 
-kubectl label namespace default neuroops.io/enabled=true
-kubectl apply -f examples/oom-quickstart.yaml
-kubectl get events -A --field-selector reason=NeuroOpsRemediationPlanned -w
+# an app that needs more memory than its limit
+kubectl apply -f https://raw.githubusercontent.com/SamyBaouche/neuroops/main/examples/oom-quickstart.yaml
+kubectl get events -n oom-demo --field-selector reason=NeuroOpsRemediationPlanned -w
 ```
 
-Values worth knowing: `policy.mode` (`dry-run` or `pr`), `policy.guardrails`,
-`slack.enabled`, `metrics.serviceMonitor.enabled`, `dashboard.enabled`, and
-`ai.enabled` (off by default).
+After a few seconds, an event says which memory limit NeuroOps would set. To watch your own namespace:
+`kubectl label namespace <name> neuroops.io/enabled=true`. To clean up: `kind delete cluster --name neuroops-try`.
 
-## Run it on AWS
-
-A demo EKS cluster on Spot ARM nodes, about 0.14 USD/hour, destroyed after
-each session. Details in [terraform/README.md](terraform/README.md) and
-[docs/aws-costs.md](docs/aws-costs.md).
+### The CLI
 
 ```bash
-make tf-bootstrap                          # once: Terraform state bucket
-make tf-global BUDGET_EMAIL=you@example.com  # budget alerts, ECR, GitHub OIDC
-make up                                    # VPC + EKS, then kubeconfig
-kubectl get nodes                          # 2 Spot ARM nodes
-make down                                  # nothing billable left
+kubectl krew install --manifest-url=https://github.com/SamyBaouche/neuroops/releases/latest/download/neuroops.yaml
 ```
 
-## Run it locally
+![The home screen of kubectl neuroops: the logo in blue, and every command](docs/images/cli-home.svg)
 
-Leave the `minikube service` terminal open. On a Mac with the Docker driver, that tunnel is what k6 connects to.
+### Get pull requests
+
+Set `policy.mode=pr`, the repository and the values file to edit. The GitHub token stays in a Secret:
+[chart values](charts/neuroops/values.yaml), [example policy](config/samples).
+
+## On AWS
+
+[![NeuroOps on AWS: GitHub Actions, ECR, EKS with Argo CD, Bedrock, Secrets Manager, S3 and the cost controls](docs/architecture/aws-architecture.png)](docs/architecture/README.md)
+
+A complete platform around the operator: EKS on Spot ARM nodes, Argo CD, signed images checked at admission, canary releases,
+Prometheus, Loki and Tempo, DORA metrics. About **0.16 USD per hour**, created and destroyed by one command.
 
 ```bash
-minikube start --driver=docker --cpus=4 --memory=8192
-minikube addons enable metrics-server
-
-minikube image build -t neuroops:local examples/demo-app/
-helm upgrade --install neuroops charts/demo-app -n neuroops --create-namespace \
-  -f charts/demo-app/values-local.yaml
-
-# monitoring stack through Argo CD (needs Argo CD on minikube)
-kubectl apply -n argocd -f argocd/apps/kube-prometheus-stack.yaml -f argocd/apps/loki.yaml \
-  -f argocd/apps/tempo.yaml -f argocd/apps/alloy.yaml
-
-# no External Secrets on minikube: create the Slack Secret by hand
-kubectl create secret generic slack-webhook -n neuroops \
-  --from-literal=url=https://hooks.slack.com/services/XXX
-helm upgrade neuroops charts/demo-app -n neuroops \
-  -f charts/demo-app/values-local.yaml \
-  --set tracing.enabled=true
+make tf-bootstrap                                # once: Terraform state
+make tf-global BUDGET_EMAIL=you@example.com      # once: budget alerts, kill switch, registry
+make up                                          # the cluster, about 15 minutes
+make down                                        # nothing left to pay by the hour
 ```
 
-`hpa.minReplicas`, Slack alerting, the readiness period, and `imagePullSecrets` already live in `charts/demo-app/values.yaml`. Do not pass them with `--set`. Keep `-f charts/demo-app/values-local.yaml` on these local commands or the pod will try to pull the ECR image instead of `neuroops:local`.
+The names of the account and the repository are in the configuration: read [terraform/README.md](terraform/README.md) first.
 
-Pushing to `main` is the path that updates the cluster through Argo CD. These Helm commands are only for a fully local image.
+| Why it is built this way | |
+| --- | --- |
+| [Architecture](docs/architecture/README.md) | Diagram, choices and trade-offs, what production would change |
+| [Decision records](docs/adr/README.md) | EKS or ECS, pull requests or patches, Bedrock or a GPU, and when each choice would be wrong |
+| [Well-Architected review](docs/well-architected.md) | The six pillars, with the known gaps |
+| [Threat model](docs/threat-model.md) | Seven threats, what stops them and what does not |
+| [Cost model](docs/aws-costs.md) | Demo, idle and production |
 
-```bash
-# terminal 1, leave it open
-minikube service neuroops-service -n neuroops --url
+## What was measured
 
-# terminal 2
-k6 run -e BASE_URL="$URL" -e VUS=100 -e DURATION=2m examples/demo-app/loadtest/traffic.js
-k6 run -e BASE_URL="$URL" -e VUS=100 -e DURATION=6m examples/demo-app/loadtest/traffic.js
-INTERVAL=30 ./examples/demo-app/scripts/inject-failures.sh 10
-k6 run -e BASE_URL="$URL" examples/demo-app/loadtest/autoscale.js
-```
+| On EKS | Result |
+| --- | --- |
+| Injected failures detected | 4 of 4, in 3 to 48 s ([game day](docs/gameday/report-2026-12-24.md)) |
+| Recorded incidents diagnosed by the AI | 7 of 7, for 0.0008 USD each ([evaluation](docs/ai-eval.md)) |
+| Cluster created from nothing | 14 min 15 s |
 
-Grafana: `kubectl port-forward svc/neuroops-monitoring-grafana 3000:80 -n monitoring`, user `admin`. The password is in the secret `neuroops-monitoring-grafana`.
+How each number was obtained, and its limits: [docs/results.md](docs/results.md).
 
-```bash
-kubectl get secret neuroops-monitoring-grafana -n monitoring \
-  -o jsonpath="{.data.admin-password}" | base64 -d; echo
-```
+## Compared with other tools
 
-## Lessons learned
+| | NeuroOps | [K8sGPT](https://github.com/k8sgpt-ai/k8sgpt) | [Robusta](https://github.com/robusta-dev/robusta) and [HolmesGPT](https://github.com/HolmesGPT/holmesgpt) |
+| --- | --- | --- | --- |
+| Main idea | From failure to a reviewed fix in Git | Scan a cluster and explain its problems | Enrich alerts, and investigate them with an AI agent |
+| Works without AI | Yes, rules come first | Yes, analyzers without explanations | Robusta yes, HolmesGPT no |
+| Fixes | Pull request, with guardrails | Automatic remediation in its operator | Remediation actions and playbooks; HolmesGPT can also open pull requests |
+| Scope | 5 failures, Deployments, GitHub | Many resource types and AI providers | Kubernetes and many other data sources |
+| Maturity | Young, one maintainer | CNCF project, large community | Widely used, HolmesGPT is a CNCF project |
 
-- This Minikube node is arm64. CI builds both `linux/amd64` and `linux/arm64`. An amd64-only image fails on the node with `exec format error`.
-- The GitOps job pushes a commit to `main`. A later `git push` from my laptop can be rejected. I run `git pull --rebase` before pushing.
-- Right after the first sync, Argo CD showed Degraded because the HPA had no metrics yet. It became Healthy within a minute.
+Choose K8sGPT to understand a whole cluster, or HolmesGPT to investigate alerts across many systems. NeuroOps is narrower: it is for
+teams that use GitOps and want each fix to be small, limited and reviewed.
 
 ## Limitations
 
-- `registry-creds` is an unmaintained third-party addon. On EKS I would use IRSA or a node IAM role instead.
-- One local Minikube cluster. There is no staging or production promotion.
-- Availability during failures was 96.44%, then 97.78%. The 99.5% target was not reached. I think k6 keeps old connections stuck on the bad pod. I have not tested that yet.
-- No Slack buttons, no AI, no EKS. Terraform does not create a VPC or EKS.
+- Young project, run on demo clusters and never in production.
+- Fixes only Deployments, in Helm values, on GitHub.
+- The AI was evaluated on 7 incidents written by the author. This catches regressions, it does not prove accuracy.
+- `main` is not a protected branch yet: see the [threat model](docs/threat-model.md).
 
-## Layout
-
-```text
-examples/demo-app/          Go API (failure test bench), Dockerfile, k6 scripts, failure injection
-charts/demo-app/            Helm chart for the demo app
-cmd/kubectl-neuroops/        kubectl plugin (incidents, explain, policies, tui)
-monitoring/                 values for Prometheus, Grafana, Loki, Tempo, Alloy (deployed by Argo CD)
-terraform/                  AWS: state, OIDC, budget + kill switch, VPC, EKS, Argo CD bootstrap
-argocd/                     App of Apps: root, apps/ (External Secrets, Kyverno, monitoring, demo app, DORA), platform/
-cmd/dora-exporter/          DORA metrics exporter (GitHub Actions runs to Prometheus)
-docs/images/                screenshots
-```
+Next: [roadmap](docs/roadmap.md).
 
 ## Contributing
 
-New failures to detect, docs and questions are welcome: [CONTRIBUTING.md](CONTRIBUTING.md).
-Start with [your first remediator](docs/write-a-remediator.md), and see the [roadmap](docs/roadmap.md).
+You do not need an AWS account. Start with [your first remediator in 30 minutes](docs/write-a-remediator.md), then
+[CONTRIBUTING.md](CONTRIBUTING.md). Security problems: [SECURITY.md](SECURITY.md).
+
+| Path | Content |
+| --- | --- |
+| `pkg/`, `internal/`, `cmd/` | The operator, the CLI and the DORA exporter, in Go |
+| `charts/` | Helm charts of the operator and the demo app |
+| `terraform/`, `argocd/` | The AWS platform and everything that runs on it |
+| `examples/` | Failures to try, and the [demo app](docs/demo-app.md) |
 
 ## Author
 
-Samy Baouche — Software Engineering, Concordia University — [github.com/SamyBaouche](https://github.com/SamyBaouche) — [linkedin.com/in/samybaouche](https://www.linkedin.com/in/samybaouche)
+[Samy Baouche](https://github.com/SamyBaouche), software engineering student at Concordia University, Montreal.
+[LinkedIn](https://www.linkedin.com/in/samybaouche). [Apache 2.0](LICENSE).
