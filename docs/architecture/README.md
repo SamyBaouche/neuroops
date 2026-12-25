@@ -31,6 +31,7 @@ only output is text and values from an allowlist.
 | Secrets Manager + External Secrets | Secrets survive `make down`, no keys in the cluster | 0.40 USD per secret per month | [ADR 0002](../adr/0002-secrets-manager-external-secrets.md) |
 | Terraform for AWS, Argo CD for the rest | Clear ownership, drift is corrected | Two tools to learn | [ADR 0003](../adr/0003-argocd-bootstrapped-by-terraform.md) |
 | Spot ARM nodes | About 70% cheaper than on-demand | A node can disappear with 2 minutes of notice | [Costs](../aws-costs.md) |
+| Karpenter on a small base | A third node exists only when pods need it | One more controller to run | [ADR 0009](../adr/0009-karpenter-on-a-small-base.md) |
 | Pull requests, not direct patches | Every change is reviewed and can be reverted | Slower than patching the cluster | [ADR 0006](../adr/0006-pull-requests-not-direct-patches.md) |
 | Bedrock, not a self-hosted model | No GPU to run, pay per incident | Data leaves the cluster, so it is redacted first | [ADR 0007](../adr/0007-bedrock-not-self-hosted-model.md) |
 | Argo CD, not Flux | A UI for the demo, Argo Rollouts for the canary | More memory than Flux | [ADR 0008](../adr/0008-argocd-not-flux.md) |

@@ -1,0 +1,28 @@
+# What Karpenter may launch (argocd/platform/karpenter).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: karpenter-nodes
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/SamyBaouche/neuroops.git
+    targetRevision: main
+    path: argocd/platform/karpenter
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    # Argo CD gives up on a commit after a failed sync: keep trying while the
+    # cluster is still starting.
+    retry:
+      limit: 10
+      backoff: { duration: 30s, factor: 2, maxDuration: 3m }
+    syncOptions:
+      - SkipDryRunOnMissingResource=true

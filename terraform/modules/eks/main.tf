@@ -180,3 +180,11 @@ output "cluster_ca" {
 output "node_group_id" {
   value = aws_eks_node_group.spot.id
 }
+
+output "node_role_name" {
+  value = aws_iam_role.node.name
+}
+
+output "node_role_arn" {
+  value = aws_iam_role.node.arn
+}

@@ -1,0 +1,63 @@
+# Karpenter chart, an OCI artifact on Amazon ECR Public (no credentials needed).
+apiVersion: v1
+kind: Secret
+metadata:
+  name: karpenter-charts
+  namespace: argocd
+  labels:
+    argocd.argoproj.io/secret-type: repository
+  annotations:
+    argocd.argoproj.io/sync-wave: "-3"
+stringData:
+  type: helm
+  name: karpenter-charts
+  url: public.ecr.aws/karpenter
+  enableOCI: "true"
+---
+# Adds and removes Spot nodes. The two nodes of the managed group stay: Karpenter
+# itself runs there, so it can never remove the node it needs.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: karpenter
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: default
+  source:
+    repoURL: public.ecr.aws/karpenter
+    chart: karpenter
+    targetRevision: 1.16.0
+    helm:
+      releaseName: karpenter
+      valuesObject:
+        # One replica: two would be the choice for production.
+        replicas: 1
+        serviceAccount:
+          name: karpenter
+        settings:
+          clusterName: neuroops-demo
+          interruptionQueue: neuroops-demo-karpenter
+        controller:
+          resources:
+            requests: { cpu: 50m, memory: 192Mi }
+            limits: { memory: 512Mi }
+        serviceMonitor:
+          enabled: true
+          additionalLabels:
+            release: neuroops-monitoring
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    # Argo CD gives up on a commit after a failed sync: keep trying while the
+    # cluster is still starting.
+    retry:
+      limit: 10
+      backoff: { duration: 30s, factor: 2, maxDuration: 3m }
+    syncOptions:
+      - ServerSideApply=true
