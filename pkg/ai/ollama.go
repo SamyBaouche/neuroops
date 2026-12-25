@@ -31,7 +31,8 @@ func (o *Ollama) Complete(ctx context.Context, system, user string) (string, Usa
 	in := map[string]any{
 		"model": o.Model, "stream": false, "format": "json",
 		"messages": []map[string]string{{keyRole: "system", keyContent: system}, {keyRole: "user", keyContent: user}},
-		"options":  map[string]any{"temperature": 0, "num_predict": o.MaxTokens},
+		// Ollama cuts long prompts to a small default context without an error.
+		"options": map[string]any{"temperature": 0, "num_predict": o.MaxTokens, "num_ctx": 16384},
 	}
 	var out struct {
 		Message struct {

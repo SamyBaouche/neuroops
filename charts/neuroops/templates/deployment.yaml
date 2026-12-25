@@ -55,6 +55,18 @@ spec:
                   name: {{ .Values.slack.secretName }}
                   key: {{ .Values.slack.secretKey }}
             {{- end }}
+            {{- with .Values.reports.s3.bucket }}
+            - name: NEUROOPS_REPORTS_BUCKET
+              value: {{ . | quote }}
+            - name: NEUROOPS_REPORTS_REGION
+              value: {{ $.Values.reports.s3.region | quote }}
+            - name: NEUROOPS_CLUSTER
+              value: {{ $.Values.clusterName | quote }}
+            {{- end }}
+            {{- with .Values.cost.memoryUSDPerGiBHour }}
+            - name: NEUROOPS_MEMORY_USD_PER_GIB_HOUR
+              value: {{ . | quote }}
+            {{- end }}
             {{- if .Values.ai.enabled }}
             - name: NEUROOPS_AI_PROVIDER
               value: {{ .Values.ai.provider | quote }}

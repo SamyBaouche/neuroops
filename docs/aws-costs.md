@@ -41,6 +41,16 @@ A 4-hour session costs about 0.65 USD; 60 USD covers about 375 hours. Always
 on, the same cluster would cost about 115 USD/month: that is why it is
 ephemeral.
 
+## Cost of each workload
+
+OpenCost runs in the cluster (`argocd/apps/opencost.yaml`) and Grafana shows the result in **NeuroOps / Cost**:
+cost per namespace, per pod, and the share that is paid but reserved by nobody.
+
+- Prices are fixed in the configuration: t4g.large Spot at about 0.023 USD per hour, split between CPU and memory. They
+  are an estimate, and need an update when the node type changes. The bill is the reference.
+- OpenCost does not see the EKS control plane (0.10 USD per hour), which is the largest line. The dashboard adds it.
+- A NeuroOps pull request that changes a memory limit says what it can cost per month at most.
+
 ## Three ways to run it, per month
 
 | | USD/month |
@@ -79,6 +89,7 @@ Where to cut first:
 Always-on resources (`envs/global`): budget (2 free per account), ECR
 storage (cents), IAM and the OIDC provider (free), state bucket (cents),
 kill switch Lambda, SNS and schedule (free tier: a few invocations a month),
+incident reports bucket (cents, deleted after 30 days),
 2 Secrets Manager secrets (0.40 USD each per month, so 0.80 USD/month; API
 calls are a few cents at a 1-hour refresh).
 

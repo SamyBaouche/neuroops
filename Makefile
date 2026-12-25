@@ -212,6 +212,32 @@ eval: ## Send the recorded incidents to the real AI model (Bedrock, about 0.02 U
 	NEUROOPS_AI_INPUT_USD=0.33 NEUROOPS_AI_OUTPUT_USD=2.75 \
 	go test ./pkg/ai -run TestEval -count=1 -v
 
+OLLAMA_MODEL ?= qwen2.5:7b
+
+.PHONY: eval-ollama
+eval-ollama: ## Same evaluation with a local model: needs Ollama running (ollama pull $(OLLAMA_MODEL)). Free, no AWS.
+	@curl -fsS -m 5 http://localhost:11434/api/tags | grep -q '"$(OLLAMA_MODEL)' || { \
+		echo "Start Ollama, then: ollama pull $(OLLAMA_MODEL)"; exit 1; }
+	NEUROOPS_EVAL=1 NEUROOPS_EVAL_REPORT="$(CURDIR)/docs/ai-eval-ollama.md" \
+	NEUROOPS_AI_PROVIDER=ollama NEUROOPS_AI_OLLAMA_URL=http://localhost:11434 \
+	NEUROOPS_AI_MODEL=$(OLLAMA_MODEL) NEUROOPS_AI_TIMEOUT_SECONDS=300 \
+	go test ./pkg/ai -run TestEval -count=1 -v -timeout 40m
+
+.PHONY: reports
+reports: ## List the incident reports in S3 and show the last one.
+	@bucket=neuroops-reports-$(AWS_ACCOUNT); \
+	aws s3 ls "s3://$$bucket/incidents/" --recursive --human-readable | tail -15; \
+	last=$$(aws s3 ls "s3://$$bucket/incidents/" --recursive | tail -1 | awk '{print $$4}'); \
+	if [ -n "$$last" ]; then echo; echo "$$last"; aws s3 cp "s3://$$bucket/$$last" -; else echo "No report yet"; fi
+
+.PHONY: mttr-manual
+mttr-manual: ## Break staging and time how long you take to repair it alone (SCENARIO=bad-tag|bad-probe, default: a surprise).
+	@./scripts/mttr.sh manual
+
+.PHONY: mttr-neuroops
+mttr-neuroops: ## Break staging and time the repair with the pull request NeuroOps opens.
+	@./scripts/mttr.sh neuroops
+
 .PHONY: cli
 cli: ## Build kubectl-neuroops into bin/ (then: export PATH=$$PWD/bin:$$PATH; kubectl neuroops incidents -A).
 	go build -o bin/kubectl-neuroops ./cmd/kubectl-neuroops

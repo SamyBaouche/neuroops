@@ -1,0 +1,72 @@
+# Cost of each namespace and workload, from what it reserves or uses and the
+# price of the nodes. Shown in Grafana: "NeuroOps / Cost".
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: opencost
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: default
+  sources:
+    - repoURL: https://opencost.github.io/opencost-helm-chart
+      chart: opencost
+      targetRevision: 2.5.37
+      helm:
+        releaseName: opencost
+        valuesObject:
+          clusterName: neuroops-demo
+          opencost:
+            exporter:
+              # Fixed prices instead of the AWS price list, which is a very large
+              # download for two small nodes, and does not hold Spot prices.
+              extraEnv:
+                USE_CUSTOM_PROVIDER: "true"
+              resources:
+                requests: { cpu: 10m, memory: 64Mi }
+                limits: { memory: 512Mi }
+            # USD per hour, for t4g.large Spot in us-east-1 at about 0.023 USD/h
+            # (December 2026): 2 vCPU x 0.0075 + 8 GiB x 0.001.
+            customPricing:
+              enabled: true
+              costModel:
+                description: t4g.large Spot, us-east-1, December 2026
+                CPU: "0.0075"
+                spotCPU: "0.0075"
+                RAM: "0.001"
+                spotRAM: "0.001"
+                storage: "0.00011"
+            prometheus:
+              internal:
+                serviceName: neuroops-monitoring-kube-prom-prometheus
+                namespaceName: monitoring
+                port: 9090
+            metrics:
+              serviceMonitor:
+                enabled: true
+                additionalLabels:
+                  release: neuroops-monitoring
+            # Grafana is the UI, and nothing here needs the MCP server.
+            ui:
+              enabled: false
+            mcp:
+              enabled: false
+    - repoURL: https://github.com/SamyBaouche/neuroops.git
+      targetRevision: main
+      path: argocd/platform/opencost
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: opencost
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    # Argo CD gives up on a commit after a failed sync: keep trying while the
+    # cluster is still starting.
+    retry:
+      limit: 10
+      backoff: { duration: 30s, factor: 2, maxDuration: 3m }
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

@@ -16,7 +16,8 @@ between sessions costs about 1 USD per month.
    and returns the root cause, the evidence and the steps to fix it. When no rule
    covers the failure, it can also propose a change.
 4. The change goes through the guardrails, then becomes a pull request. A human merges.
-5. Argo CD deploys the merge. NeuroOps measures the time to recovery.
+5. A JSON report of the incident goes to S3: evidence, decision, diagnosis, pull request. It stays after `make down` (`make reports`).
+6. Argo CD deploys the merge. NeuroOps measures the time to recovery.
 
 The AI never touches the cluster: it has no Kubernetes access and no tools. Its
 only output is text and values from an allowlist.

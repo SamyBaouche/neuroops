@@ -20,6 +20,7 @@ import (
 	"crypto/tls"
 	"flag"
 	"os"
+	"strconv"
 
 	// Import all Kubernetes client auth plugins (e.g. Azure, GCP, OIDC, etc.)
 	// to ensure that exec-entrypoint and run can make use of them.
@@ -48,6 +49,7 @@ import (
 	"github.com/SamyBaouche/neuroops/pkg/remediators/imagepull"
 	"github.com/SamyBaouche/neuroops/pkg/remediators/oomkill"
 	"github.com/SamyBaouche/neuroops/pkg/remediators/rollout"
+	"github.com/SamyBaouche/neuroops/pkg/reports"
 	// +kubebuilder:scaffold:imports
 )
 
@@ -230,6 +232,20 @@ func main() {
 	// Slack is optional: set SLACK_WEBHOOK_URL (from a Secret) to enable it.
 	if slack := notify.NewSlack(os.Getenv("SLACK_WEBHOOK_URL")); slack != nil {
 		podWatcher.Notifier = slack
+	}
+	// Incident reports in S3, off unless a bucket is set (Helm: reports.s3.bucket).
+	if store := reports.NewS3(os.Getenv("NEUROOPS_REPORTS_BUCKET"), os.Getenv("NEUROOPS_REPORTS_REGION"),
+		os.Getenv("NEUROOPS_CLUSTER")); store != nil {
+		podWatcher.Reports = store
+	}
+	// Price of memory, to show the cost of a change in its pull request.
+	if price := os.Getenv("NEUROOPS_MEMORY_USD_PER_GIB_HOUR"); price != "" {
+		usd, err := strconv.ParseFloat(price, 64)
+		if err != nil {
+			setupLog.Error(err, "Invalid NEUROOPS_MEMORY_USD_PER_GIB_HOUR")
+			os.Exit(1)
+		}
+		podWatcher.MemoryUSDPerGiBHour = usd
 	}
 	// AI advisor, off unless NEUROOPS_AI_PROVIDER is set (Helm: ai.enabled).
 	advisor, err := ai.FromEnv()

@@ -97,6 +97,21 @@ dashboard:
 slo:
   enabled: true
 
+# One JSON report per incident in an S3 bucket. Off without a bucket. The
+# operator needs s3:PutObject on incidents/* (EKS Pod Identity) and nothing else.
+reports:
+  s3:
+    bucket: ""
+    region: us-east-1
+
+# Name written in the reports, useful with several clusters.
+clusterName: ""
+
+# Price of one GiB of memory per hour, to show the cost of a memory change in
+# its pull request. 0: no cost line.
+cost:
+  memoryUSDPerGiBHour: 0
+
 # AI advisor, off by default: with enabled: false nothing leaves the cluster.
 # It explains each incident (root cause, evidence, steps) and, when no rule
 # covers the failure, may propose a change. Credentials found in logs and

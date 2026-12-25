@@ -5,6 +5,8 @@ image:
   tag: aa7117a32b0ee765fbcc57de643111facac61270
 # EKS nodes pull from ECR with their IAM role.
 imagePullSecrets: []
+# Starts in a few seconds: call a rollout stuck after 90 s instead of 10 min.
+progressDeadlineSeconds: 90
 hpa:
   minReplicas: 1
   maxReplicas: 3
