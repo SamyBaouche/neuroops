@@ -154,6 +154,9 @@ func nextStep(inc Incident) string {
 	case statusReported:
 		return "Apply the proposed change in Git, or switch the policy to pr mode to get a pull request."
 	case statusDiagnosed:
+		if len(inc.Advice) > 1 {
+			return "Follow the steps above. There is no change NeuroOps can safely propose by itself."
+		}
 		return "This one needs a human (credentials, registry, missing image): see the diagnosis above."
 	case statusRefused:
 		return "A guardrail stopped the fix: check the policy caps before raising them."

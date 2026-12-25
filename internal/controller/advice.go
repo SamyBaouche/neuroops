@@ -70,7 +70,7 @@ func (r *PodWatcher) advise(
 	f := plan.Finding
 
 	start := time.Now()
-	advice, err := r.Advisor.Advise(ctx, r.incidentContext(ctx, pod, plan))
+	advice, err := r.Advisor.Advise(ctx, r.incidentContext(ctx, r.failingPod(ctx, pod, f), plan))
 	if errors.Is(err, ai.ErrBudget) {
 		aiRequestsTotal.WithLabelValues("budget").Inc()
 		log.Info("Skipped the AI advisor: monthly budget reached", "workload", f.Workload.String())

@@ -155,6 +155,33 @@ func TestAdviceBecomesAPlanWhenNoRuleApplies(t *testing.T) {
 	}
 }
 
+// Seen on EKS: the watcher came from the old, healthy pod. Its probe already has
+// the right path, so the AI's fix was dropped as "no change".
+func TestAdvisorReadsTheNewestRevision(t *testing.T) {
+	podOf := func(name, replicaSet, path string) *corev1.Pod {
+		return &corev1.Pod{
+			ObjectMeta: metav1.ObjectMeta{Namespace: "shop", Name: name,
+				OwnerReferences: []metav1.OwnerReference{{APIVersion: "apps/v1", Kind: "ReplicaSet", Name: replicaSet, UID: "2"}}},
+			Spec: corev1.PodSpec{Containers: []corev1.Container{probed(path)}},
+		}
+	}
+	old, failing := podOf("api-1-x", "api-1", goodPath), podOf("api-2-x", "api-2", badPath)
+	policy := &remediationv1alpha1.RemediationPolicy{}
+	for _, exists := range []bool{true, false} { // false: the new pods were refused at admission
+		advisor := &fakeAdvisor{advice: probeAdvice(0.9)}
+		r, _, _ := adviceFixture(t, advisor)
+		if exists {
+			if err := r.Create(context.Background(), failing.DeepCopy()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		r.advise(context.Background(), policy, old, refusedPlan(rollout.Name, "no rule"))
+		if got := advisor.got.Editable[probeKey]; got != badPath {
+			t.Errorf("new pod exists=%v: the AI sees %s = %q, want the failing value %q", exists, probeKey, got, badPath)
+		}
+	}
+}
+
 func TestApplyAdvice(t *testing.T) {
 	spec := &remediationv1alpha1.RemediationPolicySpec{}
 

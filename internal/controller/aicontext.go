@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 
@@ -58,6 +59,45 @@ func (r *PodWatcher) incidentContext(ctx context.Context, pod *corev1.Pod, plan 
 	in.Events = r.podWarnings(ctx, pod)
 	in.Logs = r.containerLogs(ctx, pod, container.Name)
 	return in
+}
+
+// failingPod returns a pod of the newest revision when a rollout is stuck. The
+// watcher may have come from a pod of the previous revision, which is healthy
+// and still has the old settings: the fix would look like no change at all.
+func (r *PodWatcher) failingPod(ctx context.Context, pod *corev1.Pod, f *remediator.Finding) *corev1.Pod {
+	if f.Remediator != rollout.Name {
+		return pod
+	}
+	log := logf.FromContext(ctx)
+	revisions, err := rollout.Revisions(ctx, r.Client, f.Workload.Namespace, f.Workload.Name)
+	if err != nil || len(revisions) == 0 {
+		log.Info("Could not find the newest revision for the AI advisor", "workload", f.Workload.String())
+		return pod
+	}
+	newest := revisions[0]
+	ofNewest := func(p *corev1.Pod) bool {
+		return slices.ContainsFunc(p.OwnerReferences, func(ref metav1.OwnerReference) bool {
+			return ref.Kind == "ReplicaSet" && ref.Name == newest.Name
+		})
+	}
+	if ofNewest(pod) {
+		return pod
+	}
+	var pods corev1.PodList
+	if err := r.List(ctx, &pods, client.InNamespace(f.Workload.Namespace)); err != nil {
+		log.Error(err, "Could not list the pods for the AI advisor")
+	}
+	for i := range pods.Items {
+		if ofNewest(&pods.Items[i]) {
+			return &pods.Items[i]
+		}
+	}
+	// No pod at all, for example refused at admission. The events of the
+	// ReplicaSet say why, so the lookup by name uses its name.
+	return &corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{Namespace: newest.Namespace, Name: newest.Name},
+		Spec:       newest.Spec.Template.Spec,
+	}
 }
 
 // podWarnings lists the pod's recent warnings with the uncached reader: events
