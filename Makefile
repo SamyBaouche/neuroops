@@ -159,6 +159,7 @@ endef
 up: ## Create the demo VPC + EKS cluster + Argo CD (about 0.16 USD/h), then write the kubeconfig.
 	$(TF) -chdir=terraform/envs/demo init -backend-config=bucket=$(TF_STATE_BUCKET)
 	$(forget_helm_if_cluster_gone)
+	@$(MAKE) --no-print-directory access
 	@MYIP=$$(curl -fsS https://checkip.amazonaws.com) && echo "API access limited to $$MYIP/32" && \
 		start=$$(date +%s) && \
 		$(TF) -chdir=terraform/envs/demo apply -auto-approve -var 'admin_cidrs=["'$$MYIP'/32"]' && \
@@ -171,6 +172,7 @@ up: ## Create the demo VPC + EKS cluster + Argo CD (about 0.16 USD/h), then writ
 down: ## Destroy the demo cluster: nothing billable left.
 	$(TF) -chdir=terraform/envs/demo init -backend-config=bucket=$(TF_STATE_BUCKET)
 	$(forget_helm_if_cluster_gone)
+	@$(MAKE) --no-print-directory access
 	@start=$$(date +%s) && \
 		$(TF) -chdir=terraform/envs/demo destroy -auto-approve -var 'admin_cidrs=["0.0.0.0/32"]' && \
 		echo "make down took $$(( $$(date +%s) - start ))s"
@@ -253,6 +255,19 @@ secrets: ## Store the Slack webhook and GitHub token in AWS Secrets Manager (typ
 			aws secretsmanager put-secret-value --secret-id "$$id" --secret-string "$$value" --no-cli-pager >/dev/null && echo "  stored $$id"; \
 		fi; \
 	done
+
+.PHONY: access
+access: ## Let your current IP reach the cluster API (after a change of network).
+	@ip="$$(curl -sf https://checkip.amazonaws.com)/32"; \
+	allowed="$$(aws eks describe-cluster --name $(DEMO_CLUSTER) --region $(AWS_REGION) --no-cli-pager \
+		--query 'cluster.resourcesVpcConfig.publicAccessCidrs[0]' --output text 2>/dev/null)"; \
+	if [ -z "$$allowed" ]; then echo "No cluster, or no AWS session (aws login)"; \
+	elif [ "$$ip" = "/32" ]; then echo "Could not find your IP address"; exit 1; \
+	elif [ "$$ip" = "$$allowed" ]; then echo "$$ip already allowed"; \
+	else echo "API access: $$allowed -> $$ip (2 to 5 min)"; \
+		aws eks update-cluster-config --name $(DEMO_CLUSTER) --region $(AWS_REGION) --no-cli-pager \
+			--resources-vpc-config "publicAccessCidrs=$$ip" >/dev/null && sleep 20 && \
+		aws eks wait cluster-active --name $(DEMO_CLUSTER) --region $(AWS_REGION); fi
 
 .PHONY: panic
 panic: ## Kill switch now: delete the demo cluster from AWS, even without Terraform.
