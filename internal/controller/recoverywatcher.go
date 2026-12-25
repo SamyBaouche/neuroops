@@ -6,6 +6,7 @@ import (
 
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
@@ -30,13 +31,18 @@ type RecoveryWatcher struct {
 // Reconcile checks one Deployment.
 func (r *RecoveryWatcher) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	var d appsv1.Deployment
+	key := remediator.Workload{Namespace: req.Namespace, Kind: "Deployment", Name: req.Name}.String()
 	if err := r.Get(ctx, req.NamespacedName, &d); err != nil {
+		if apierrors.IsNotFound(err) {
+			// A deleted workload never recovers: drop its incident, without
+			// an MTTR sample, or it would stay open until the next restart.
+			r.Incidents.Close(key)
+		}
 		return ctrl.Result{}, client.IgnoreNotFound(err)
 	}
 	if !fullyAvailable(&d) {
 		return ctrl.Result{}, nil
 	}
-	key := remediator.Workload{Namespace: d.Namespace, Kind: "Deployment", Name: d.Name}.String()
 	start, rem, ok := r.Incidents.Close(key)
 	if !ok {
 		return ctrl.Result{}, nil

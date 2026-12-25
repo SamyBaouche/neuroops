@@ -76,10 +76,17 @@ func TestRecoveryWatcherRecordsMTTR(t *testing.T) {
 		t.Fatalf("mttr samples = %d after a second reconcile, want 1", got)
 	}
 
-	// Deleted Deployment: no error.
+	// Deleted Deployment: the incident is dropped, without an MTTR sample.
 	req.Name = "gone"
+	tracker.Open("shop/Deployment/gone", "oomkill", now)
 	if _, err := w.Reconcile(context.Background(), req); err != nil {
 		t.Fatal(err)
+	}
+	if _, _, open := tracker.Close("shop/Deployment/gone"); open {
+		t.Error("the incident of a deleted Deployment must not stay open")
+	}
+	if got := histogramCount(t, mttrSeconds, "oomkill") - before; got != 1 {
+		t.Errorf("mttr samples = %d after a deletion, want 1", got)
 	}
 }
 

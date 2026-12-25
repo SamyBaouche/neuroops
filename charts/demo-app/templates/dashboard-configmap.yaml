@@ -7,7 +7,8 @@ metadata:
     {{- include "neuroops.labels" . | nindent 4 }}
     grafana_dashboard: "1"
 data:
-  neuroops.json: |-
+  # One file and one uid per environment: Grafana loads them all in one folder.
+  {{ .Release.Namespace }}.json: |-
     {{- .Files.Get "dashboards/neuroops.json"
         | replace "__NAMESPACE__" .Release.Namespace
         | replace "__APP__" (include "neuroops.name" .)
