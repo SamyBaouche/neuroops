@@ -25,13 +25,14 @@ only output is text and values from an allowlist.
 
 | Decision | Why | Trade-off | More |
 | --- | --- | --- | --- |
-| EKS, not ECS | The product is a Kubernetes operator | 0.10 USD/h for the control plane | |
+| EKS, not ECS | The product is a Kubernetes operator | 0.10 USD/h for the control plane | [ADR 0005](../adr/0005-eks-not-ecs.md) |
 | Public subnets, no NAT gateway | Saves about 32 USD/month per NAT | Nodes have public IPs, with no inbound rule | [ADR 0001](../adr/0001-public-subnets-no-nat.md) |
 | Secrets Manager + External Secrets | Secrets survive `make down`, no keys in the cluster | 0.40 USD per secret per month | [ADR 0002](../adr/0002-secrets-manager-external-secrets.md) |
 | Terraform for AWS, Argo CD for the rest | Clear ownership, drift is corrected | Two tools to learn | [ADR 0003](../adr/0003-argocd-bootstrapped-by-terraform.md) |
 | Spot ARM nodes | About 70% cheaper than on-demand | A node can disappear with 2 minutes of notice | [Costs](../aws-costs.md) |
-| Pull requests, not direct patches | Every change is reviewed and can be reverted | Slower than patching the cluster | |
-| Bedrock, not a self-hosted model | No GPU to run, pay per incident | Data leaves the cluster, so it is redacted first | |
+| Pull requests, not direct patches | Every change is reviewed and can be reverted | Slower than patching the cluster | [ADR 0006](../adr/0006-pull-requests-not-direct-patches.md) |
+| Bedrock, not a self-hosted model | No GPU to run, pay per incident | Data leaves the cluster, so it is redacted first | [ADR 0007](../adr/0007-bedrock-not-self-hosted-model.md) |
+| Argo CD, not Flux | A UI for the demo, Argo Rollouts for the canary | More memory than Flux | [ADR 0008](../adr/0008-argocd-not-flux.md) |
 
 ## Security
 
@@ -45,7 +46,8 @@ only output is text and values from an allowlist.
 
 ## What production would change
 
-This is a demo environment, tuned for cost. For real traffic:
+This is a demo environment, tuned for cost: about 0.16 USD per hour. The production profile
+below would cost about 500 USD per month ([cost model](../aws-costs.md#three-ways-to-run-it-per-month)).
 
 | Demo | Production |
 | --- | --- |
@@ -54,3 +56,10 @@ This is a demo environment, tuned for cost. For real traffic:
 | Spot nodes only | On-demand base, Spot on top |
 | Prometheus and Loki on node disks | Durable storage (EBS, S3) |
 | One AWS account | One account per environment, with AWS Organizations and SCPs |
+
+## Read next
+
+- [All decision records](../adr/README.md)
+- [Well-Architected review](../well-architected.md): the six pillars, and the known gaps
+- [Threat model](../threat-model.md): what could go wrong, and what stops it
+- [Cost model](../aws-costs.md)

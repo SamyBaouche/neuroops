@@ -17,6 +17,8 @@ Personal project by [Samy Baouche](https://github.com/SamyBaouche). I ran it on 
 [![NeuroOps on AWS](docs/architecture/aws-architecture.png)](docs/architecture/README.md)
 
 Decisions, trade-offs and what production would change: [docs/architecture](docs/architecture/README.md).
+Also: [decision records](docs/adr/README.md), [Well-Architected review](docs/well-architected.md),
+[threat model](docs/threat-model.md), [cost model](docs/aws-costs.md).
 
 ## What it does
 
@@ -223,6 +225,11 @@ argocd/                     App of Apps: root, apps/ (External Secrets, Kyverno,
 cmd/dora-exporter/          DORA metrics exporter (GitHub Actions runs to Prometheus)
 docs/images/                screenshots
 ```
+
+## Contributing
+
+New failures to detect, docs and questions are welcome: [CONTRIBUTING.md](CONTRIBUTING.md).
+Start with [your first remediator](docs/write-a-remediator.md), and see the [roadmap](docs/roadmap.md).
 
 ## Author
 
