@@ -16,9 +16,10 @@ spec:
       helm:
         releaseName: opencost
         valuesObject:
-          clusterName: neuroops-demo
+          # Not clusterName: in this chart, that is the DNS domain (cluster.local).
           opencost:
             exporter:
+              defaultClusterId: neuroops-demo
               # Fixed prices instead of the AWS price list, which is a very large
               # download for two small nodes, and does not hold Spot prices.
               extraEnv:
