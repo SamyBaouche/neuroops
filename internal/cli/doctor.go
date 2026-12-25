@@ -24,6 +24,9 @@ type Check struct {
 }
 
 const (
+	nameOperator = "Operator"
+	namePolicies = "Policies"
+
 	checkOK      = "ok"
 	checkWarning = "warning"
 	checkFailed  = "failed"
@@ -56,35 +59,35 @@ func operatorCheck(ctx context.Context, c client.Reader) (*appsv1.Deployment, Ch
 	var list appsv1.DeploymentList
 	operator := client.MatchingLabels{"app.kubernetes.io/name": "neuroops", "control-plane": "controller-manager"}
 	if err := c.List(ctx, &list, operator); err != nil {
-		return nil, Check{"Operator", checkFailed, err.Error(), ""}
+		return nil, Check{nameOperator, checkFailed, err.Error(), ""}
 	}
 	if len(list.Items) == 0 {
-		return nil, Check{"Operator", checkFailed, "not found", "Install the chart, or wait for Argo CD."}
+		return nil, Check{nameOperator, checkFailed, "not found", "Install the chart, or wait for Argo CD."}
 	}
 	d := &list.Items[0]
 	where := d.Namespace + "/" + d.Name
 	if d.Status.AvailableReplicas == 0 {
-		return d, Check{"Operator", checkFailed, where + " is not available",
+		return d, Check{nameOperator, checkFailed, where + " is not available",
 			"kubectl logs -n " + d.Namespace + " deploy/" + d.Name}
 	}
 	image := d.Spec.Template.Spec.Containers[0].Image
-	return d, Check{Name: "Operator", Result: checkOK, Detail: where + ", " + image[strings.LastIndex(image, "/")+1:]}
+	return d, Check{Name: nameOperator, Result: checkOK, Detail: where + ", " + image[strings.LastIndex(image, "/")+1:]}
 }
 
 func policyCheck(policies []remediationv1alpha1.RemediationPolicy) Check {
 	if len(policies) == 0 {
-		return Check{"Policies", checkFailed, "no RemediationPolicy", "Create one: NeuroOps does nothing without it."}
+		return Check{namePolicies, checkFailed, "no RemediationPolicy", "Create one: NeuroOps does nothing without it."}
 	}
 	names := make([]string, 0, len(policies))
 	for i := range policies {
 		p := &policies[i]
 		if p.Spec.Mode == remediationv1alpha1.ModePR && p.Spec.GitOps == nil {
-			return Check{"Policies", checkFailed, p.Name + " is in pr mode without spec.gitops",
+			return Check{namePolicies, checkFailed, p.Name + " is in pr mode without spec.gitops",
 				"Set the repository and the token Secret, or use dry-run."}
 		}
 		names = append(names, p.Name+" ("+policyOf(p).Mode+")")
 	}
-	return Check{Name: "Policies", Result: checkOK, Detail: strings.Join(names, ", ")}
+	return Check{Name: namePolicies, Result: checkOK, Detail: strings.Join(names, ", ")}
 }
 
 func namespaceCheck(policies []remediationv1alpha1.RemediationPolicy, namespaces []corev1.Namespace) Check {

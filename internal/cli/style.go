@@ -92,7 +92,7 @@ func wrap(s string, n int) []string {
 	n = max(n, 10)
 	var lines []string
 	line := ""
-	for _, word := range strings.Fields(s) {
+	for word := range strings.FieldsSeq(s) {
 		for width(word) > n { // a long path or URL
 			if line != "" {
 				lines, line = append(lines, line), ""

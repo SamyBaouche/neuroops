@@ -99,7 +99,7 @@ func TestProposedPath(t *testing.T) {
 
 func TestDoctor(t *testing.T) {
 	result := func(checks []Check) string {
-		var out []string
+		out := make([]string, 0, len(checks))
 		for _, c := range checks {
 			out = append(out, c.Name+"="+c.Result)
 		}

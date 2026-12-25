@@ -232,7 +232,7 @@ func (s *Screen) header(cols int, now time.Time) []string {
 
 func (s *Screen) body(cols, rows int, now time.Time) []string {
 	if s.policies {
-		return s.box("Policies", s.policyRows(now), cols, rows)
+		return s.box(namePolicies, s.policyRows(now), cols, rows)
 	}
 	incidents := s.visible()
 	if len(incidents) == 0 {
