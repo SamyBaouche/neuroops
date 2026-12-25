@@ -15,8 +15,8 @@ type evalCase struct {
 	ExpectCategories []string `json:"expectCategories"`
 	ExpectChange     string   `json:"expectChange"`
 	// MaxConfidence, when set, checks that the model admits what it cannot know.
-	MaxConfidence float64 `json:"maxConfidence,omitempty"`
-	Incident         Incident `json:"incident"`
+	MaxConfidence float64  `json:"maxConfidence,omitempty"`
+	Incident      Incident `json:"incident"`
 }
 
 func loadCases(t *testing.T) map[string]evalCase {
