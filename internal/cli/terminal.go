@@ -16,6 +16,14 @@ import (
 // IsTerminal reports whether f is an interactive terminal.
 func IsTerminal(f *os.File) bool { return term.IsTerminal(int(f.Fd())) }
 
+// Columns is the width of the terminal, 100 when f is not one.
+func Columns(f *os.File) int {
+	if cols, _, err := term.GetSize(int(f.Fd())); err == nil && cols > 0 {
+		return cols
+	}
+	return 100
+}
+
 // ThemeFor returns colors for a terminal, and plain text for anything else.
 func ThemeFor(f *os.File) Theme {
 	if os.Getenv("NO_COLOR") != "" || os.Getenv("TERM") == "dumb" || !IsTerminal(f) {

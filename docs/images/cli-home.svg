@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 676" width="980" height="676" role="img" aria-label="kubectl neuroops">
+<rect width="100%" height="100%" rx="12" fill="#0d1520"/><circle cx="24" cy="22" r="6" fill="#ff5f57"/><circle cx="44" cy="22" r="6" fill="#febc2e"/><circle cx="64" cy="22" r="6" fill="#28c840"/><text x="490" y="27" fill="#8a97a8" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" text-anchor="middle">kubectl neuroops</text>
+<g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,DejaVu Sans Mono,monospace" font-size="14" xml:space="preserve">
+<text x="34.9" y="66" fill="#d6deeb" textLength="151.7" lengthAdjust="spacingAndGlyphs">$ kubectl neuroops</text>
+<text x="34.9" y="104" fill="#5fd7ff" font-weight="700" textLength="33.7" lengthAdjust="spacingAndGlyphs">███╗</text>
+<text x="93.9" y="104" fill="#5fd7ff" font-weight="700" textLength="118.0" lengthAdjust="spacingAndGlyphs">██╗███████╗██╗</text>
+<text x="237.2" y="104" fill="#5fd7ff" font-weight="700" textLength="84.3" lengthAdjust="spacingAndGlyphs">██╗██████╗</text>
+<text x="338.3" y="104" fill="#5fd7ff" font-weight="700" textLength="59.0" lengthAdjust="spacingAndGlyphs">██████╗</text>
+<text x="414.2" y="104" fill="#5fd7ff" font-weight="700" textLength="202.3" lengthAdjust="spacingAndGlyphs">██████╗ ██████╗ ███████╗</text>
+<text x="34.9" y="123" fill="#5fafff" font-weight="700" textLength="42.1" lengthAdjust="spacingAndGlyphs">████╗</text>
+<text x="93.9" y="123" fill="#5fafff" font-weight="700" textLength="118.0" lengthAdjust="spacingAndGlyphs">██║██╔════╝██║</text>
+<text x="237.2" y="123" fill="#5fafff" font-weight="700" textLength="379.3" lengthAdjust="spacingAndGlyphs">██║██╔══██╗██╔═══██╗██╔═══██╗██╔══██╗██╔════╝</text>
+<text x="34.9" y="142" fill="#00afff" font-weight="700" textLength="134.9" lengthAdjust="spacingAndGlyphs">██╔██╗ ██║█████╗</text>
+<text x="186.6" y="142" fill="#00afff" font-weight="700" textLength="25.3" lengthAdjust="spacingAndGlyphs">██║</text>
+<text x="237.2" y="142" fill="#00afff" font-weight="700" textLength="118.0" lengthAdjust="spacingAndGlyphs">██║██████╔╝██║</text>
+<text x="380.5" y="142" fill="#00afff" font-weight="700" textLength="50.6" lengthAdjust="spacingAndGlyphs">██║██║</text>
+<text x="456.4" y="142" fill="#00afff" font-weight="700" textLength="160.2" lengthAdjust="spacingAndGlyphs">██║██████╔╝███████╗</text>
+<text x="34.9" y="161" fill="#0087ff" font-weight="700" textLength="134.9" lengthAdjust="spacingAndGlyphs">██║╚██╗██║██╔══╝</text>
+<text x="186.6" y="161" fill="#0087ff" font-weight="700" textLength="25.3" lengthAdjust="spacingAndGlyphs">██║</text>
+<text x="237.2" y="161" fill="#0087ff" font-weight="700" textLength="118.0" lengthAdjust="spacingAndGlyphs">██║██╔══██╗██║</text>
+<text x="380.5" y="161" fill="#0087ff" font-weight="700" textLength="50.6" lengthAdjust="spacingAndGlyphs">██║██║</text>
+<text x="456.4" y="161" fill="#0087ff" font-weight="700" textLength="160.2" lengthAdjust="spacingAndGlyphs">██║██╔═══╝ ╚════██║</text>
+<text x="34.9" y="180" fill="#005fff" font-weight="700" textLength="252.9" lengthAdjust="spacingAndGlyphs">██║ ╚████║███████╗╚██████╔╝██║</text>
+<text x="304.6" y="180" fill="#005fff" font-weight="700" textLength="202.3" lengthAdjust="spacingAndGlyphs">██║╚██████╔╝╚██████╔╝██║</text>
+<text x="549.1" y="180" fill="#005fff" font-weight="700" textLength="67.4" lengthAdjust="spacingAndGlyphs">███████║</text>
+<text x="34.9" y="199" fill="#005fff" font-weight="700" textLength="25.3" lengthAdjust="spacingAndGlyphs">╚═╝</text>
+<text x="77.0" y="199" fill="#005fff" font-weight="700" textLength="210.8" lengthAdjust="spacingAndGlyphs">╚═══╝╚══════╝ ╚═════╝ ╚═╝</text>
+<text x="304.6" y="199" fill="#005fff" font-weight="700" textLength="92.7" lengthAdjust="spacingAndGlyphs">╚═╝ ╚═════╝</text>
+<text x="414.2" y="199" fill="#005fff" font-weight="700" textLength="92.7" lengthAdjust="spacingAndGlyphs">╚═════╝ ╚═╝</text>
+<text x="549.1" y="199" fill="#005fff" font-weight="700" textLength="67.4" lengthAdjust="spacingAndGlyphs">╚══════╝</text>
+<text x="34.9" y="237" fill="#d6deeb" font-weight="700" textLength="379.3" lengthAdjust="spacingAndGlyphs">Find what broke, explain it, propose the fix.</text>
+<text x="431.1" y="237" fill="#8a8a8a" textLength="59.0" lengthAdjust="spacingAndGlyphs">v0.12.0</text>
+<text x="34.9" y="275" fill="#00d7ff" font-weight="700" textLength="143.3" lengthAdjust="spacingAndGlyphs">See what happened</text>
+<text x="51.7" y="294" fill="#5fafff" textLength="59.0" lengthAdjust="spacingAndGlyphs">explain</text>
+<text x="211.9" y="294" fill="#d6deeb" textLength="607.0" lengthAdjust="spacingAndGlyphs">Show the root cause, the proposed change and the timeline of an incident</text>
+<text x="51.7" y="313" fill="#5fafff" textLength="75.9" lengthAdjust="spacingAndGlyphs">incidents</text>
+<text x="211.9" y="313" fill="#d6deeb" textLength="556.4" lengthAdjust="spacingAndGlyphs">List the failures NeuroOps detected, their status and pull request</text>
+<text x="51.7" y="332" fill="#5fafff" textLength="67.4" lengthAdjust="spacingAndGlyphs">policies</text>
+<text x="211.9" y="332" fill="#d6deeb" textLength="472.1" lengthAdjust="spacingAndGlyphs">List the RemediationPolicies, their mode and last action</text>
+<text x="51.7" y="351" fill="#5fafff" textLength="25.3" lengthAdjust="spacingAndGlyphs">tui</text>
+<text x="211.9" y="351" fill="#d6deeb" textLength="598.5" lengthAdjust="spacingAndGlyphs">Full-screen live view: incidents, AI diagnosis, pull requests, policies</text>
+<text x="34.9" y="389" fill="#00d7ff" font-weight="700" textLength="50.6" lengthAdjust="spacingAndGlyphs">Try it</text>
+<text x="51.7" y="408" fill="#5fafff" textLength="33.7" lengthAdjust="spacingAndGlyphs">demo</text>
+<text x="211.9" y="408" fill="#d6deeb" textLength="505.8" lengthAdjust="spacingAndGlyphs">Break a test app, and watch NeuroOps find and fix it (2 min)</text>
+<text x="34.9" y="446" fill="#00d7ff" font-weight="700" textLength="50.6" lengthAdjust="spacingAndGlyphs">Set up</text>
+<text x="51.7" y="465" fill="#5fafff" textLength="84.3" lengthAdjust="spacingAndGlyphs">completion</text>
+<text x="211.9" y="465" fill="#d6deeb" textLength="488.9" lengthAdjust="spacingAndGlyphs">Generate the autocompletion script for the specified shell</text>
+<text x="51.7" y="484" fill="#5fafff" textLength="50.6" lengthAdjust="spacingAndGlyphs">doctor</text>
+<text x="211.9" y="484" fill="#d6deeb" textLength="354.1" lengthAdjust="spacingAndGlyphs">Check that NeuroOps is installed and ready</text>
+<text x="34.9" y="522" fill="#00d7ff" font-weight="700" textLength="59.0" lengthAdjust="spacingAndGlyphs">Options</text>
+<text x="51.7" y="541" fill="#5fafff" textLength="16.9" lengthAdjust="spacingAndGlyphs">-A</text>
+<text x="211.9" y="541" fill="#d6deeb" textLength="126.4" lengthAdjust="spacingAndGlyphs">every namespace</text>
+<text x="51.7" y="560" fill="#5fafff" textLength="75.9" lengthAdjust="spacingAndGlyphs">-n &lt;name&gt;</text>
+<text x="211.9" y="560" fill="#d6deeb" textLength="109.6" lengthAdjust="spacingAndGlyphs">one namespace</text>
+<text x="51.7" y="579" fill="#5fafff" textLength="59.0" lengthAdjust="spacingAndGlyphs">-o json</text>
+<text x="211.9" y="579" fill="#d6deeb" textLength="92.7" lengthAdjust="spacingAndGlyphs">for scripts</text>
+<text x="51.7" y="598" fill="#5fafff" textLength="134.9" lengthAdjust="spacingAndGlyphs">--context &lt;name&gt;</text>
+<text x="211.9" y="598" fill="#d6deeb" textLength="126.4" lengthAdjust="spacingAndGlyphs">another cluster</text>
+<text x="34.9" y="636" fill="#8a8a8a" textLength="185.5" lengthAdjust="spacingAndGlyphs">First time? Start with</text>
+<text x="228.8" y="636" fill="#d6deeb" font-weight="700" textLength="193.9" lengthAdjust="spacingAndGlyphs">kubectl neuroops doctor</text>
+<text x="422.6" y="636" fill="#8a8a8a" textLength="50.6" lengthAdjust="spacingAndGlyphs">, then</text>
+<text x="481.6" y="636" fill="#d6deeb" font-weight="700" textLength="33.7" lengthAdjust="spacingAndGlyphs">demo</text>
+<text x="515.4" y="636" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">.</text>
+<text x="34.9" y="655" fill="#8a8a8a" textLength="463.6" lengthAdjust="spacingAndGlyphs">Details of a command: kubectl neuroops &lt;command&gt; --help</text>
+</g></svg>

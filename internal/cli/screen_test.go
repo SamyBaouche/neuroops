@@ -186,3 +186,25 @@ func TestTextHelpers(t *testing.T) {
 		t.Error("the plain theme must not print colors")
 	}
 }
+
+func TestHome(t *testing.T) {
+	commands := []Command{
+		{"See what happened", "tui", "Full-screen live view: incidents, AI diagnosis, pull requests, policies"},
+		{"Set up", "doctor", "Check that NeuroOps is installed and ready"},
+	}
+	for _, cols := range []int{40, 80, 200} {
+		var b strings.Builder
+		if err := Home(&b, Theme{Color: true}, "v1", commands, cols); err != nil {
+			t.Fatal(err)
+		}
+		out := plain(b.String())
+		for _, want := range []string{"tui", "doctor", "Set up", "--context"} {
+			if !strings.Contains(out, want) {
+				t.Errorf("%d columns: lacks %q:\n%s", cols, want, out)
+			}
+		}
+		if hasLogo := strings.Contains(out, "██"); hasLogo != (cols >= 80) {
+			t.Errorf("%d columns: logo = %v", cols, hasLogo)
+		}
+	}
+}

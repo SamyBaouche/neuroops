@@ -112,8 +112,43 @@ func newRoot() *cobra.Command {
 
 	flags.BoolVar(&o.noColor, "no-color", false, "print plain text (also with NO_COLOR, or when piped)")
 
-	root.AddCommand(incidentsCmd(o), explainCmd(o), policiesCmd(o), tuiCmd(o), demoCmd(o), doctorCmd(o))
+	const see, try, setup = "see", "try", "setup"
+	root.AddGroup(&cobra.Group{ID: see, Title: "See what happened"}, &cobra.Group{ID: try, Title: "Try it"},
+		&cobra.Group{ID: setup, Title: "Set up"})
+	add := func(group string, commands ...*cobra.Command) {
+		for _, c := range commands {
+			c.GroupID = group
+			root.AddCommand(c)
+		}
+	}
+	add(see, tuiCmd(o), incidentsCmd(o), explainCmd(o), policiesCmd(o))
+	add(try, demoCmd(o))
+	add(setup, doctorCmd(o))
+	root.SetCompletionCommandGroupID(setup)
+
+	// The root command shows the home screen, the others keep the standard help.
+	standard := root.HelpFunc()
+	root.SetHelpFunc(func(cmd *cobra.Command, args []string) {
+		if cmd != root {
+			standard(cmd, args)
+			return
+		}
+		_ = cli.Home(cmd.OutOrStdout(), o.theme(), version, homeCommands(root), cli.Columns(os.Stdout))
+	})
 	return root
+}
+
+// homeCommands lists the commands group by group, so that a new one always shows up.
+func homeCommands(root *cobra.Command) []cli.Command {
+	var out []cli.Command
+	for _, g := range root.Groups() {
+		for _, c := range root.Commands() {
+			if c.GroupID == g.ID && c.IsAvailableCommand() {
+				out = append(out, cli.Command{Group: g.Title, Name: c.Name(), Short: c.Short})
+			}
+		}
+	}
+	return out
 }
 
 func incidentsCmd(o *options) *cobra.Command {
@@ -216,7 +251,7 @@ func demoCmd(o *options) *cobra.Command {
 	demo := cli.Demo{}
 	cmd := &cobra.Command{
 		Use:   "demo",
-		Short: "Break an app in its own namespace, and watch NeuroOps find and fix it (about 2 min)",
+		Short: "Break a test app, and watch NeuroOps find and fix it (2 min)",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			c, _, err := o.kubeClient()

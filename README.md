@@ -43,12 +43,15 @@ Prometheus scrapes `/metrics`. Logs are JSON and go to Loki. Traces go to Tempo 
 
 ```bash
 kubectl krew install --manifest-url=https://github.com/SamyBaouche/neuroops/releases/latest/download/neuroops.yaml
+kubectl neuroops                     # every command
 kubectl neuroops doctor              # is NeuroOps installed and ready?
 kubectl neuroops demo                # breaks an app in its own namespace, and watch it get fixed
 kubectl neuroops tui -A              # full-screen live view
 kubectl neuroops explain <id>        # root cause, proposed change, timeline
 kubectl neuroops incidents -A        # for scripts: -o json
 ```
+
+![The home screen: the NeuroOps logo in blue, and every command](docs/images/cli-home.svg)
 
 ![The live view: a list of incidents, and the AI diagnosis of the selected one with its confidence, the steps to fix it and the pull request](docs/images/cli-tui.svg)
 
