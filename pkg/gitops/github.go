@@ -78,13 +78,22 @@ func (g *GitHub) Open(ctx context.Context, req Request) (Result, error) {
 	// 1. Already open?
 	var open []struct {
 		HTMLURL string `json:"html_url"`
+		Number  int    `json:"number"`
 	}
 	q := url.Values{"state": {"open"}, "head": {owner + ":" + req.Branch}}
 	if err := g.do(ctx, req.Token, http.MethodGet, repo+"/pulls?"+q.Encode(), nil, &open); err != nil {
 		return Result{}, fmt.Errorf("list pull requests: %w", err)
 	}
 	if len(open) > 0 {
-		return Result{URL: open[0].HTMLURL, AlreadyOpen: true}, nil
+		empty, err := g.isEmpty(ctx, req.Token, repo, open[0].Number)
+		if err != nil || !empty {
+			return Result{URL: open[0].HTMLURL, AlreadyOpen: true}, err
+		}
+		// Merging it would change nothing: close it and open a real one.
+		if err := g.do(ctx, req.Token, http.MethodPatch, fmt.Sprintf("%s/pulls/%d", repo, open[0].Number),
+			map[string]string{"state": "closed"}, nil); err != nil {
+			return Result{}, fmt.Errorf("close the empty pull request %s: %w", open[0].HTMLURL, err)
+		}
 	}
 
 	// 2. Base branch head.
@@ -111,10 +120,15 @@ func (g *GitHub) Open(ctx context.Context, req Request) (Result, error) {
 	if err != nil {
 		return Result{}, fmt.Errorf("decode %s: %w", req.Path, err)
 	}
+	original := src
 	for _, e := range req.Edits {
 		if src, _, err = SetValue(src, e.Key, e.Value); err != nil {
 			return Result{}, fmt.Errorf("edit %s in %s: %w", e.Key, req.Path, err)
 		}
+	}
+
+	if bytes.Equal(src, original) {
+		return Result{}, ErrNoChange
 	}
 
 	// 4. Branch (a leftover branch from a closed or merged PR is reused).
@@ -159,6 +173,20 @@ func (g *GitHub) Open(ctx context.Context, req Request) (Result, error) {
 			map[string][]string{"labels": req.Labels}, nil)
 	}
 	return Result{URL: pr.HTMLURL}, nil
+}
+
+// ErrNoChange means that the base branch already has the proposed values.
+var ErrNoChange = errors.New("the base branch already has this change")
+
+// isEmpty reports whether a pull request changes no file.
+func (g *GitHub) isEmpty(ctx context.Context, token, repo string, number int) (bool, error) {
+	var pr struct {
+		ChangedFiles int `json:"changed_files"`
+	}
+	if err := g.do(ctx, token, http.MethodGet, fmt.Sprintf("%s/pulls/%d", repo, number), nil, &pr); err != nil {
+		return false, fmt.Errorf("read pull request %d: %w", number, err)
+	}
+	return pr.ChangedFiles == 0, nil
 }
 
 // APIError is a non-2xx answer from GitHub.

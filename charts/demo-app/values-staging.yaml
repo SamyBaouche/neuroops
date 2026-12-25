@@ -18,4 +18,4 @@ loadgen:
   intervalSeconds: 1
 readinessProbe:
   httpGet:
-    path: /healthz/ready
+    path: /ready

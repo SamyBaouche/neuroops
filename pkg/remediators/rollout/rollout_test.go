@@ -210,3 +210,21 @@ func TestExplanation(t *testing.T) {
 		}
 	}
 }
+
+// Seen on EKS: seconds after a fix was merged, the old condition was still there
+// and the fixed Deployment was reported again.
+func TestStuckIgnoresAStaleStatus(t *testing.T) {
+	d := &appsv1.Deployment{
+		ObjectMeta: metav1.ObjectMeta{Generation: 3},
+		Status: appsv1.DeploymentStatus{ObservedGeneration: 2, Conditions: []appsv1.DeploymentCondition{{
+			Type: appsv1.DeploymentProgressing, Status: corev1.ConditionFalse, Reason: ReasonDeadlineExceeded,
+		}}},
+	}
+	if stuck, _ := Stuck(d); stuck {
+		t.Error("the condition is about generation 2, not 3")
+	}
+	d.Status.ObservedGeneration = 3
+	if stuck, _ := Stuck(d); !stuck {
+		t.Error("an up-to-date condition must be reported")
+	}
+}
