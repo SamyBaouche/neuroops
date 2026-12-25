@@ -1,0 +1,30 @@
+{
+  "expectCategories": [
+    "bad_probe"
+  ],
+  "expectChange": "readinessProbe.httpGet.path",
+  "incident": {
+    "namespace": "shop",
+    "workload": "shop/Deployment/api",
+    "container": "api",
+    "reason": "ProgressDeadlineExceeded",
+    "ruleResult": "the last change is not an image or resources change (probe, env, command...): revert it by hand",
+    "status": "running, not ready; restarts: 0",
+    "spec": "{\"name\":\"api\",\"image\":\"shop/api:v1.8.0\",\"readinessProbe\":{\"httpGet\":{\"path\":\"/healthz/ready\",\"port\":8080}}}",
+    "lastChange": "- readinessProbe.httpGet.path: \"/ready\"\n+ readinessProbe.httpGet.path: \"/healthz/ready\"",
+    "events": [
+      "Readiness probe failed: HTTP probe failed with statuscode: 404"
+    ],
+    "logs": "{\"level\":\"info\",\"msg\":\"listening\",\"addr\":\":8080\"}\n{\"level\":\"info\",\"method\":\"GET\",\"path\":\"/healthz/ready\",\"status\":404}",
+    "editable": {
+      "image.tag": "v1.8.0",
+      "resources.limits.memory": "128Mi",
+      "resources.requests.memory": "64Mi",
+      "readinessProbe.httpGet.path": "/healthz/ready",
+      "readinessProbe.httpGet.port": "8080"
+    },
+    "knownTags": [
+      "v1.8.0"
+    ]
+  }
+}

@@ -11,6 +11,13 @@ A small Go API on Kubernetes that restarts itself when it fails, adds pods when 
 
 Personal project by [Samy Baouche](https://github.com/SamyBaouche). I ran it on Minikube on my Mac (Apple Silicon, Docker driver, 4 CPU, 8 GB), not in production.
 
+
+## Architecture on AWS
+
+[![NeuroOps on AWS](docs/architecture/aws-architecture.png)](docs/architecture/README.md)
+
+Decisions, trade-offs and what production would change: [docs/architecture](docs/architecture/README.md).
+
 ## What it does
 
 The API is in `examples/demo-app/` (Go 1.26, port 8080):

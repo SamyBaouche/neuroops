@@ -14,13 +14,15 @@ set -euo pipefail
 NS=${NS:-gameday}
 TIMEOUT=${TIMEOUT:-300}
 REPORT_DIR=${REPORT_DIR:-docs/gameday}
+command -v kubectl >/dev/null || { echo "kubectl not found"; exit 1; }
+kubectl version --request-timeout=10s >/dev/null 2>&1 || {
+  echo "Cluster unreachable. New network since make up? Run: make access"; exit 1; }
 # The demo image staging runs (pulled from ECR with the node role on EKS).
 IMAGE=${IMAGE:-$(kubectl get deploy neuroops-api -n neuroops-staging \
   -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null || true)}
 BUSYBOX=public.ecr.aws/docker/library/busybox:1.37
 
 [[ -n "$IMAGE" ]] || { echo "Set IMAGE=<demo image> (staging deployment not found)"; exit 1; }
-command -v kubectl >/dev/null || { echo "kubectl not found"; exit 1; }
 
 now() { date +%s; }
 log() { printf '\n\033[1m[%s] %s\033[0m\n' "$(date +%H:%M:%S)" "$*"; }
@@ -94,7 +96,7 @@ detect() {
 summary() {
   kubectl get events -n "$NS" --field-selector "involvedObject.name=$1" \
     -o jsonpath='{range .items[*]}{.reason}{"|"}{.message}{"\n"}{end}' 2>/dev/null \
-    | grep '^NeuroOps' | tail -1 | cut -d'|' -f2- | sed 's/|/\\|/g'
+    | grep '^NeuroOps' | grep -v '^NeuroOpsRecovered' | tail -1 | cut -d'|' -f2- | sed 's/|/\\|/g'
 }
 
 declare -a ROWS

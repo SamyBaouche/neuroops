@@ -75,6 +75,12 @@ func Explain(w io.Writer, inc Incident, format string, now time.Time) error {
 		fmt.Fprintf(&b, "  Pull request  %s\n", inc.PullRequest)
 	}
 	fmt.Fprintf(&b, "\nDiagnosis and proposed change\n  %s\n", inc.Summary)
+	if len(inc.Advice) > 0 {
+		fmt.Fprintf(&b, "\nAI advisor\n  %s\n", inc.Advice[0])
+		for i, step := range inc.Advice[1:] {
+			fmt.Fprintf(&b, "  %d. %s\n", i+1, step)
+		}
+	}
 	fmt.Fprintf(&b, "\nNext step\n  %s\n", nextStep(inc))
 	b.WriteString("\nTimeline\n")
 	for _, e := range inc.Timeline {

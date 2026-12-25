@@ -108,12 +108,14 @@ resource "aws_ecr_lifecycle_policy" "neuroops" {
   policy = jsonencode({
     rules = [{
       rulePriority = 1
-      description  = "Keep the 10 most recent images"
+      # One build pushes 4 entries: the index, arm64, amd64 and the signature.
+      # Keep about 25 builds, so prod and rollbacks still find their image.
+      description = "Keep the 100 most recent images (about 25 builds)"
 
       selection = {
         tagStatus   = "any"
         countType   = "imageCountMoreThan"
-        countNumber = 10
+        countNumber = 100
       }
       action = { type = "expire" }
     }]

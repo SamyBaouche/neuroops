@@ -1,6 +1,6 @@
 {
-  "title": "NeuroOps — Service Overview",
-  "uid": "neuroops-overview",
+  "title": "NeuroOps / Service overview (__NAMESPACE__)",
+  "uid": "__NAMESPACE__-overview",
   "tags": ["neuroops", "slo"],
   "timezone": "browser",
   "schemaVersion": 39,
@@ -133,7 +133,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(kube_deployment_status_replicas_available{namespace=\"__NAMESPACE__\",deployment=\"__APP__\"})"
+          "expr": "sum(kube_pod_container_status_ready{namespace=\"__NAMESPACE__\",container=\"__APP__\"})"
         }
       ]
     },
@@ -233,7 +233,7 @@
         },
         {
           "refId": "C",
-          "expr": "sum(kube_deployment_status_replicas_available{namespace=\"__NAMESPACE__\",deployment=\"__APP__\"})",
+          "expr": "sum(kube_pod_container_status_ready{namespace=\"__NAMESPACE__\",container=\"__APP__\"})",
           "legendFormat": "available"
         }
       ]

@@ -31,6 +31,8 @@ type Incident struct {
 	FirstSeen   time.Time `json:"firstSeen"`
 	LastSeen    time.Time `json:"lastSeen"`
 	Timeline    []Entry   `json:"timeline,omitempty"`
+	// Advice is the AI diagnosis: the cause first, then the steps to fix it.
+	Advice []string `json:"advice,omitempty"`
 }
 
 // Entry is one event of an incident's timeline.
@@ -48,6 +50,9 @@ var statusByReason = map[string]string{
 	"NeuroOpsPullRequestFailed":  "pr-failed",
 	"NeuroOpsRemediationRefused": "refused",
 }
+
+// reasonAdvice is the event that carries the AI diagnosis.
+const reasonAdvice = "NeuroOpsAdvice"
 
 var (
 	// The operator writes "[remediator] summary (policy name, mode mode)".
@@ -69,10 +74,11 @@ func LoadIncidents(ctx context.Context, c client.Reader, namespace string) ([]In
 // are ignored.
 func FromEvents(events []corev1.Event) []Incident {
 	byKey := map[string]*Incident{}
+	advisedAt := map[string]time.Time{}
 	for i := range events {
 		ev := &events[i]
 		status, ok := statusByReason[ev.Reason]
-		if !ok {
+		if !ok && ev.Reason != reasonAdvice {
 			continue
 		}
 		remediatorName, summary, policy, mode := "unknown", ev.Message, "", ""
@@ -88,6 +94,13 @@ func FromEvents(events []corev1.Event) []Incident {
 			byKey[key] = inc
 		}
 		last, first := eventTimes(ev)
+		if ev.Reason == reasonAdvice {
+			// Not a status: the decision has its own event.
+			if !last.Before(advisedAt[key]) {
+				inc.Advice, advisedAt[key] = strings.Split(summary, " || "), last
+			}
+			continue
+		}
 		inc.Count += max(ev.Count, 1)
 		if inc.FirstSeen.IsZero() || first.Before(inc.FirstSeen) {
 			inc.FirstSeen = first
@@ -103,6 +116,9 @@ func FromEvents(events []corev1.Event) []Incident {
 
 	out := make([]Incident, 0, len(byKey))
 	for _, inc := range byKey {
+		if inc.Status == "" { // the decision event expired before the advice
+			continue
+		}
 		slices.SortFunc(inc.Timeline, func(a, b Entry) int { return a.Time.Compare(b.Time) })
 		out = append(out, *inc)
 	}

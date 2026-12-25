@@ -1,0 +1,31 @@
+{
+  "expectCategories": [
+    "out_of_memory"
+  ],
+  "expectChange": "resources.limits.memory",
+  "incident": {
+    "namespace": "shop",
+    "workload": "shop/Deployment/api",
+    "container": "api",
+    "reason": "OOMKilled",
+    "ruleResult": "Raise the memory limit of api from 128Mi to 192Mi",
+    "status": "restarts: 4; last exit: OOMKilled (exit 137)",
+    "spec": "{\"name\":\"api\",\"image\":\"shop/api:v1.8.0\",\"resources\":{\"limits\":{\"memory\":\"128Mi\"},\"requests\":{\"memory\":\"64Mi\"}}}",
+    "lastChange": "none",
+    "events": [
+      "Back-off restarting failed container api"
+    ],
+    "logs": "{\"level\":\"info\",\"msg\":\"loading product catalog\",\"items\":48210}\n{\"level\":\"info\",\"msg\":\"building in-memory index\"}",
+    "editable": {
+      "image.tag": "v1.8.0",
+      "resources.limits.memory": "128Mi",
+      "resources.requests.memory": "64Mi",
+      "readinessProbe.httpGet.path": "/ready",
+      "readinessProbe.httpGet.port": "8080"
+    },
+    "knownTags": [
+      "v1.7.2",
+      "v1.8.0"
+    ]
+  }
+}

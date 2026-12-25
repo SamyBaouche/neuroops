@@ -60,3 +60,35 @@ resource "aws_eks_pod_identity_association" "kyverno" {
   service_account = "kyverno-admission-controller"
   role_arn        = aws_iam_role.kyverno.arn
 }
+
+# The NeuroOps AI advisor calls one Bedrock model, and nothing else. The us.
+# inference profile routes to several US regions, so the model ARN is allowed
+# in all of them.
+data "aws_iam_policy_document" "neuroops_bedrock" {
+  statement {
+    actions = ["bedrock:InvokeModel"]
+
+    resources = [
+      "arn:aws:bedrock:${var.aws_region}:${data.aws_caller_identity.current.account_id}:inference-profile/us.${var.ai_model}",
+      "arn:aws:bedrock:us-*::foundation-model/${var.ai_model}",
+    ]
+  }
+}
+
+resource "aws_iam_role" "neuroops" {
+  name               = "${local.name}-operator"
+  assume_role_policy = data.aws_iam_policy_document.pod_identity_trust.json
+}
+
+resource "aws_iam_role_policy" "neuroops_bedrock" {
+  name   = "invoke-one-model"
+  role   = aws_iam_role.neuroops.id
+  policy = data.aws_iam_policy_document.neuroops_bedrock.json
+}
+
+resource "aws_eks_pod_identity_association" "neuroops" {
+  cluster_name    = module.eks.cluster_name
+  namespace       = "neuroops-system"
+  service_account = "neuroops-operator"
+  role_arn        = aws_iam_role.neuroops.arn
+}

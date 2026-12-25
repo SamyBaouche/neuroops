@@ -64,6 +64,16 @@ spec:
               value: {{ .Values.ai.region | quote }}
             - name: NEUROOPS_AI_OLLAMA_URL
               value: {{ .Values.ai.ollamaURL | quote }}
+            - name: NEUROOPS_AI_TIMEOUT_SECONDS
+              value: {{ .Values.ai.timeoutSeconds | quote }}
+            - name: NEUROOPS_AI_MAX_TOKENS
+              value: {{ .Values.ai.maxTokens | quote }}
+            - name: NEUROOPS_AI_INPUT_USD
+              value: {{ .Values.ai.inputUSDPerMillion | quote }}
+            - name: NEUROOPS_AI_OUTPUT_USD
+              value: {{ .Values.ai.outputUSDPerMillion | quote }}
+            - name: NEUROOPS_AI_MONTHLY_USD
+              value: {{ .Values.ai.monthlyBudgetUSD | quote }}
             {{- end }}
           ports:
             - name: health

@@ -77,6 +77,10 @@ type PodWatcher struct {
 	// Incidents is shared with the RecoveryWatcher to measure MTTR. Nil
 	// disables MTTR.
 	Incidents *IncidentTracker
+	// Advisor explains incidents with AI. Nil turns it off.
+	Advisor Advisor
+	// Logs reads the failing container's last lines for the Advisor. Nil: no logs.
+	Logs LogReader
 
 	seen  *dedupe
 	prMax *rateLimiter
@@ -84,7 +88,8 @@ type PodWatcher struct {
 
 // +kubebuilder:rbac:groups="",resources=pods,verbs=get;list;watch
 // +kubebuilder:rbac:groups="",resources=namespaces,verbs=get;list;watch
-// +kubebuilder:rbac:groups="",resources=events,verbs=create;patch
+// +kubebuilder:rbac:groups="",resources=events,verbs=list;create;patch
+// +kubebuilder:rbac:groups="",resources=pods/log,verbs=get
 // +kubebuilder:rbac:groups=events.k8s.io,resources=events,verbs=create;patch
 // +kubebuilder:rbac:groups=apps,resources=deployments,verbs=get;list;watch
 // +kubebuilder:rbac:groups=remediation.neuroops.io,resources=remediationpolicies,verbs=get;list;watch
@@ -137,6 +142,7 @@ func (r *PodWatcher) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 			return ctrl.Result{}, fmt.Errorf("%s plan: %w", rem.Name(), err)
 		}
 		plan = enforceCaps(plan, &policy.Spec)
+		plan = r.advise(ctx, policy, &pod, plan)
 		if err := r.report(ctx, policy, &pod, plan); err != nil {
 			return ctrl.Result{}, err
 		}
@@ -210,6 +216,9 @@ func (r *PodWatcher) report(
 		} else if (out.result == "reported" || out.result == "diagnosed") && plan.Explanation != "" {
 			text += "\n\n" + plan.Explanation
 		}
+		if plan.Advice != "" {
+			text += "\n\n" + plan.Advice
+		}
 		if err := r.Notifier.Notify(ctx, text); err != nil {
 			// Slack being down must not block detection.
 			log.Error(err, "slack notification failed")
@@ -277,6 +286,10 @@ func (r *PodWatcher) openPullRequest(
 	if baseBranch == "" {
 		baseBranch = "main"
 	}
+	var prLabels []string
+	if plan.AIProposed {
+		prLabels = []string{labelAIProposed}
+	}
 	res, err := r.Opener.Open(ctx, gitops.Request{
 		Repository: g.Repository,
 		BaseBranch: baseBranch,
@@ -286,6 +299,7 @@ func (r *PodWatcher) openPullRequest(
 		Title:      plan.Summary,
 		Body:       prBody(policy.Name, valuesPath, plan, edits),
 		Token:      token,
+		Labels:     prLabels,
 	})
 	if err != nil {
 		return fail("could not open the pull request: %v", err)
@@ -350,6 +364,13 @@ func branchName(f *remediator.Finding) string {
 func prBody(policy, valuesPath string, plan *remediator.Plan, edits []gitops.Edit) string {
 	var b strings.Builder
 	b.WriteString(plan.Explanation)
+	if plan.Advice != "" {
+		b.WriteString("\n\n" + plan.Advice)
+	}
+	if plan.AIProposed {
+		b.WriteString("\n\n**This change was proposed by an AI model.** It passed the allowlist and the policy " +
+			"guardrails, but check that it fixes the root cause before merging.")
+	}
 	b.WriteString("\n\n### Change\n\n| File | Key | From | To |\n| --- | --- | --- | --- |\n")
 	for i, e := range edits {
 		from := ""
