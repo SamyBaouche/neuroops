@@ -1,0 +1,63 @@
+site_name: NeuroOps
+site_url: https://samybaouche.github.io/neuroops/
+site_description: A Kubernetes operator that finds why a workload broke, explains it, and opens the pull request that fixes it.
+repo_url: https://github.com/SamyBaouche/neuroops
+edit_uri: edit/main/docs/
+strict: true
+theme:
+  name: material
+  palette:
+    - { media: "(prefers-color-scheme: light)", scheme: default, primary: blue, accent: light blue, toggle: { icon: material/weather-night, name: Dark mode } }
+    - { media: "(prefers-color-scheme: dark)", scheme: slate, primary: blue, accent: light blue, toggle: { icon: material/weather-sunny, name: Light mode } }
+  features: [navigation.tabs, navigation.indexes, navigation.top, search.highlight, content.code.copy, content.action.edit]
+hooks: [docs/hooks.py]
+exclude_docs: |
+  hooks.py
+  architecture/diagram.py
+markdown_extensions:
+  - attr_list
+  - tables
+  - toc: { permalink: true }
+  - pymdownx.tasklist
+  - pymdownx.highlight
+  - pymdownx.superfences:
+      custom_fences:
+        - { name: mermaid, class: mermaid, format: !!python/name:pymdownx.superfences.fence_code_format }
+nav:
+  - Home: index.md
+  - Results: results.md
+  - Architecture:
+      - architecture/README.md
+      - Well-Architected review: well-architected.md
+      - Threat model: threat-model.md
+      - Cost: aws-costs.md
+      - AI advisor: ai-advisor.md
+      - AI evaluation: ai-eval.md
+  - Decisions:
+      - adr/README.md
+      - "0001 Public subnets and no NAT gateway for the demo cluster": adr/0001-public-subnets-no-nat.md
+      - "0002 AWS Secrets Manager and External Secrets instead of Vault": adr/0002-secrets-manager-external-secrets.md
+      - "0003 Argo CD installed by Terraform, everything else by Argo CD": adr/0003-argocd-bootstrapped-by-terraform.md
+      - "0004 The AI advises, rules and humans act": adr/0004-ai-advisor-not-actor.md
+      - "0005 EKS, not ECS": adr/0005-eks-not-ecs.md
+      - "0006 Open a pull request, do not patch the cluster": adr/0006-pull-requests-not-direct-patches.md
+      - "0007 Amazon Bedrock by default, not a self-hosted model": adr/0007-bedrock-not-self-hosted-model.md
+      - "0008 Argo CD, not Flux": adr/0008-argocd-not-flux.md
+      - "0009 Karpenter on top of a small fixed node group": adr/0009-karpenter-on-a-small-base.md
+  - Operations:
+      - Environments: environments.md
+      - Delivery and supply chain: delivery.md
+      - Metrics and SLOs: sre.md
+      - Error budget policy: error-budget-policy.md
+      - Game day: gameday/README.md
+      - Game day of 2026-12-24: gameday/report-2026-12-24.md
+      - Runbooks:
+          - runbooks/README.md
+          - Out of memory: runbooks/oomkill.md
+          - Crash loop: runbooks/crashloop.md
+          - Image pull: runbooks/imagepull.md
+          - Stuck rollout: runbooks/stuck-rollout.md
+  - Contribute:
+      - Your first remediator: write-a-remediator.md
+      - Roadmap: roadmap.md
+      - Demo app: demo-app.md

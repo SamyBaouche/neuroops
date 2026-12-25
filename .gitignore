@@ -53,3 +53,7 @@ go.work
 
 # Helm provider cache of the Terraform demo env
 terraform/envs/demo/.helm/
+
+# MkDocs
+site/
+__pycache__/
