@@ -4,7 +4,7 @@
 # version goes out as a canary and is rolled back automatically if its error
 # ratio goes over rollout.analysis.maxErrorRatio.
 image:
-  tag: 482a503f3871748b8ff54316572f481298d8dbf4
+  tag: 8279a5fd56aa0f11396deb00752748d767aca553
 imagePullSecrets: []
 rollout:
   enabled: true
