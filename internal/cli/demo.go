@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"regexp"
 	"strings"
 	"time"
@@ -40,6 +41,8 @@ type Demo struct {
 	Steps  Steps
 	Image  string
 	Keep   bool
+	// Report is the file that receives the final report in Markdown, if any.
+	Report string
 }
 
 // Run plays the demo from the healthy app to the recovery.
@@ -81,11 +84,17 @@ func (d Demo) Run(ctx context.Context) error {
 	}
 	_, _ = fmt.Fprintln(d.Steps.W)
 
-	path := proposedPath(inc.Summary)
-	if path == "" {
-		d.Steps.Done("No fix proposed: a rule cannot guess the right path. The AI advisor can (Helm value ai.enabled)")
-		return nil
+	result := demoResult{Incident: inc, Answered: time.Since(broken), At: broken}
+	result.Fix = proposedPath(inc.Summary)
+	if result.Fix == "" {
+		if len(inc.Advice) > 0 {
+			d.Steps.Done("The AI explained the failure but proposed no change this time")
+		} else {
+			d.Steps.Done("No fix proposed: a rule cannot guess the right path. The AI advisor can (Helm value ai.enabled)")
+		}
+		return d.report(result)
 	}
+	path := result.Fix
 	if err := d.setProbe(ctx, path); err != nil {
 		return err
 	}
@@ -93,8 +102,67 @@ func (d Demo) Run(ctx context.Context) error {
 	if err := d.Steps.Wait(ctx, "Waiting for the app", 2*time.Minute, d.healthy(ctx)); err != nil {
 		return err
 	}
+	result.Recovered = time.Since(broken)
 	d.Steps.Done("Recovered. %s from the bad change to a healthy app", Age(time.Now(), broken))
-	return nil
+	return d.report(result)
+}
+
+// demoResult is what the final report says.
+type demoResult struct {
+	Incident            Incident
+	Fix                 string // the new probe path, empty without a proposal
+	At                  time.Time
+	Answered, Recovered time.Duration
+}
+
+func (r demoResult) rows() [][2]string {
+	cause, confidence := r.Incident.Summary, ""
+	if len(r.Incident.Advice) > 0 {
+		cause = r.Incident.Advice[0]
+		if m := confidenceRE.FindStringSubmatch(cause); m != nil {
+			cause, confidence = m[2], " ("+m[1]+"% confident)"
+		}
+	}
+	fix, recovered := "none proposed", "no"
+	if r.Fix != "" {
+		fix = "readinessProbe.httpGet.path: " + demoBadPath + " -> " + r.Fix
+		recovered = "yes, after " + seconds(r.Recovered)
+	}
+	return [][2]string{
+		{"Failure", "readiness probe changed from " + demoPath + " to " + demoBadPath},
+		{"Cause found", cause + confidence},
+		{"Fix proposed", fix},
+		{"Answer", "after " + seconds(r.Answered) + ", 45 s of which is Kubernetes waiting"},
+		{"Recovered", recovered},
+	}
+}
+
+func seconds(d time.Duration) string { return fmt.Sprintf("%d s", int(d.Round(time.Second).Seconds())) }
+
+// report prints the summary of the run, and keeps it in a file when asked.
+func (d Demo) report(r demoResult) error {
+	th := d.Steps.Theme
+	var b, md strings.Builder
+	b.WriteString("\n" + th.accent("Report") + "\n")
+	fmt.Fprintf(&md, "# NeuroOps demo, %s\n\n| | |\n| --- | --- |\n", r.At.UTC().Format("2006-01-02 15:04 UTC"))
+	for _, row := range r.rows() {
+		for i, line := range wrap(row[1], 80) {
+			name := ""
+			if i == 0 {
+				name = th.dim(row[0])
+			}
+			b.WriteString("  " + pad(name, 14) + line + "\n")
+		}
+		fmt.Fprintf(&md, "| %s | %s |\n", row[0], strings.ReplaceAll(row[1], "|", "\\|"))
+	}
+	if d.Report != "" {
+		if err := os.WriteFile(d.Report, []byte(md.String()), 0o644); err != nil {
+			return err
+		}
+		b.WriteString("  " + th.dim("Saved in "+d.Report) + "\n")
+	}
+	_, err := fmt.Fprint(d.Steps.W, b.String())
+	return err
 }
 
 var proposedPathRE = regexp.MustCompile(`readinessProbe\.httpGet\.path to (/[^\s,]*)`)

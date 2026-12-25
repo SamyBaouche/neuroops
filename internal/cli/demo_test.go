@@ -3,6 +3,8 @@ package cli
 import (
 	"bytes"
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -61,14 +63,19 @@ func TestDemo(t *testing.T) {
 	c := fakeCluster()
 	go playCluster(ctx, c)
 	var out bytes.Buffer
-	d := Demo{Client: c, Steps: Steps{W: &out}, Image: DemoImage, Keep: true}
+	d := Demo{Client: c, Steps: Steps{W: &out}, Image: DemoImage, Keep: true,
+		Report: filepath.Join(t.TempDir(), "report.md")}
 	if err := d.Run(ctx); err != nil {
 		t.Fatalf("%v\n%s", err, out.String())
 	}
-	for _, want := range []string{"A healthy app is running", "AI-proposed fix", "Recovered."} {
+	for _, want := range []string{"A healthy app is running", "AI-proposed fix", "Recovered.", "Report", "/healthz/ready -> /"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("output lacks %q:\n%s", want, out.String())
 		}
+	}
+	saved, err := os.ReadFile(d.Report)
+	if err != nil || !strings.Contains(string(saved), "| Recovered | yes, after") {
+		t.Errorf("saved report: %v\n%s", err, saved)
 	}
 	dep, err := d.get(ctx)
 	if err != nil || dep.Spec.Template.Spec.Containers[0].ReadinessProbe.HTTPGet.Path != demoPath {
