@@ -155,6 +155,26 @@ define forget_helm_if_cluster_gone
 		$(TF) -chdir=terraform/envs/demo state rm module.argocd >/dev/null 2>&1 || true
 endef
 
+# Terraform does not know the nodes Karpenter launched. Remove them first, or they
+# would keep running and block the deletion of the VPC. Argo CD is paused, because
+# it would create the NodePool again.
+define remove_karpenter_nodes
+	@k="kubectl --context $(DEMO_CLUSTER) --request-timeout=10s"; \
+	if $$k get nodepools >/dev/null 2>&1; then \
+		$$k scale statefulset argocd-application-controller -n argocd --replicas=0 >/dev/null || true; \
+		echo "Removing the Karpenter nodes..."; \
+		kubectl --context $(DEMO_CLUSTER) delete nodepools --all --timeout=120s || true; \
+	fi
+	@ids=$$(aws ec2 describe-instances --region $(AWS_REGION) --no-cli-pager --output text \
+		--filters Name=tag-key,Values=karpenter.sh/nodepool Name=tag:Lifecycle,Values=ephemeral \
+			Name=instance-state-name,Values=pending,running,stopping,stopped \
+		--query 'Reservations[].Instances[].InstanceId'); \
+	if [ -n "$$ids" ]; then \
+		aws ec2 terminate-instances --region $(AWS_REGION) --no-cli-pager --instance-ids $$ids >/dev/null && \
+		aws ec2 wait instance-terminated --region $(AWS_REGION) --instance-ids $$ids && echo "Terminated: $$ids"; \
+	fi
+endef
+
 .PHONY: up
 up: ## Create the demo VPC + EKS cluster + Argo CD (about 0.16 USD/h), then write the kubeconfig.
 	$(TF) -chdir=terraform/envs/demo init -backend-config=bucket=$(TF_STATE_BUCKET)
@@ -173,6 +193,7 @@ down: ## Destroy the demo cluster: nothing billable left.
 	$(TF) -chdir=terraform/envs/demo init -backend-config=bucket=$(TF_STATE_BUCKET)
 	$(forget_helm_if_cluster_gone)
 	@$(MAKE) --no-print-directory access
+	$(remove_karpenter_nodes)
 	@start=$$(date +%s) && \
 		$(TF) -chdir=terraform/envs/demo destroy -auto-approve -var 'admin_cidrs=["0.0.0.0/32"]' && \
 		echo "make down took $$(( $$(date +%s) - start ))s"
@@ -223,6 +244,10 @@ gameday: ## Inject the 4 failures in a throwaway namespace and measure NeuroOps'
 .PHONY: ai-demo
 ai-demo: ## Break a readiness probe and show the AI diagnosis and proposed fix (about 2 min).
 	@./scripts/ai-demo.sh
+
+.PHONY: karpenter-demo
+karpenter-demo: ## Ask for more CPU than the nodes have, and time Karpenter adding then removing a Spot node (about 5 min).
+	@./scripts/karpenter-demo.sh
 
 .PHONY: promote
 promote: ## Promote what staging runs to prod (asks for approval in GitHub, then opens the PR). TAG=<sha> to pick one.

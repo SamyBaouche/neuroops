@@ -13,6 +13,7 @@ choice, what it costs us, and when it would be wrong.
 | [0006](0006-pull-requests-not-direct-patches.md) | Pull requests, not direct patches | Reviewed, reversible, no write access |
 | [0007](0007-bedrock-not-self-hosted-model.md) | Bedrock, not a GPU | A few incidents a day do not fill a GPU |
 | [0008](0008-argocd-not-flux.md) | Argo CD, not Flux | UI for the demo, Argo Rollouts |
+| [0009](0009-karpenter-on-a-small-base.md) | Karpenter on top of a small fixed group | Pay for a third node only when needed |
 
 To add one: copy the structure of [0006](0006-pull-requests-not-direct-patches.md), take the next number,
 open a pull request. An accepted ADR is not rewritten: a new one replaces it.

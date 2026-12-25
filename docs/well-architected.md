@@ -75,13 +75,13 @@ work to do: the last column says which.
 
 - ARM (Graviton) images and nodes. Requests and limits on the demo app and the operator.
 - HPA on the demo app: 1 to 3 pods in staging, 4 to 8 in prod.
+- Karpenter adds a Spot node when pods do not fit, within a limit of 6 vCPU, and removes it afterwards.
 - VPC CNI prefix delegation: 110 pods per node. The first sizing allowed 8, and the
   install failed on it.
 
 | Gap | Risk | Plan |
 | --- | --- | --- |
 | Load tests ran on a laptop, not on EKS | The real limits on AWS are unknown | #32 measures availability on EKS |
-| Fixed number of nodes | The HPA can ask for pods that do not fit | Karpenter, #72 |
 | AI requests are sent one at a time | A slow answer delays the next incident by up to 30 s | Accepted at this volume |
 
 ## Cost optimization

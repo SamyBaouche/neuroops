@@ -59,6 +59,7 @@ resource "aws_subnet" "public" {
   tags = {
     Name                                        = "${var.name}-public-${local.azs[count.index]}"
     "kubernetes.io/role/elb"                    = "1"
+    "karpenter.sh/discovery"                    = var.cluster_name
     "kubernetes.io/cluster/${var.cluster_name}" = "shared"
   }
 }

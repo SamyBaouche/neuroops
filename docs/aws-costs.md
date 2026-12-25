@@ -82,6 +82,19 @@ kill switch Lambda, SNS and schedule (free tier: a few invocations a month),
 2 Secrets Manager secrets (0.40 USD each per month, so 0.80 USD/month; API
 calls are a few cents at a 1-hour refresh).
 
+## Nodes that come and go
+
+The cluster has two fixed Spot nodes. Karpenter adds others when pods do not fit, and removes them about a minute after
+they are no longer needed. `make karpenter-demo` shows both.
+
+| Peak of 2 hours a day that needs a third node | Node hours per month | USD/month |
+| --- | --- | --- |
+| Third node always on | 730 | ~17 |
+| Third node from Karpenter | ~65 | ~1.5 |
+
+Estimate at 0.023 USD per hour for t4g.large Spot. The NodePool allows 6 vCPU at most, about 0.07 USD per hour, so that a
+mistake in a Deployment cannot get expensive.
+
 ## Measured
 
 | | Value |

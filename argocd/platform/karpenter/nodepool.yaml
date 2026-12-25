@@ -1,0 +1,53 @@
+# What Karpenter may launch: small ARM Spot nodes, at most 6 vCPU in total (about
+# 0.07 USD per hour), so that a mistake in a Deployment cannot get expensive.
+apiVersion: karpenter.sh/v1
+kind: NodePool
+metadata:
+  name: spot-arm
+spec:
+  template:
+    spec:
+      nodeClassRef:
+        group: karpenter.k8s.aws
+        kind: EC2NodeClass
+        name: default
+      # Renewed every day, with the newest AMI.
+      expireAfter: 24h
+      requirements:
+        - { key: kubernetes.io/arch, operator: In, values: [arm64] }
+        - { key: kubernetes.io/os, operator: In, values: [linux] }
+        - { key: karpenter.sh/capacity-type, operator: In, values: [spot] }
+        - key: node.kubernetes.io/instance-type
+          operator: In
+          values: [t4g.medium, t4g.large, m6g.medium, m6g.large, m7g.medium, m7g.large, c7g.large]
+  limits:
+    cpu: 6
+  disruption:
+    # Remove empty nodes, and move pods when fewer or cheaper nodes are enough.
+    consolidationPolicy: WhenEmptyOrUnderutilized
+    consolidateAfter: 1m
+---
+apiVersion: karpenter.k8s.aws/v1
+kind: EC2NodeClass
+metadata:
+  name: default
+spec:
+  amiSelectorTerms:
+    - alias: al2023@latest
+  instanceProfile: neuroops-demo-karpenter-node
+  subnetSelectorTerms:
+    - tags: { karpenter.sh/discovery: neuroops-demo }
+  # The security group EKS creates for the cluster, used by all its nodes.
+  securityGroupSelectorTerms:
+    - tags: { kubernetes.io/cluster/neuroops-demo: owned }
+  kubelet:
+    # The VPC CNI uses prefix delegation (terraform/modules/eks).
+    maxPods: 110
+  blockDeviceMappings:
+    - deviceName: /dev/xvda
+      ebs: { volumeSize: 20Gi, volumeType: gp3, encrypted: true, deleteOnTermination: true }
+  # The kill switch terminates every instance with Lifecycle=ephemeral.
+  tags:
+    Project: neuroops
+    Environment: demo
+    Lifecycle: ephemeral
