@@ -52,6 +52,10 @@ jobs:
             echo "::error::Generated files changed. Run 'make manifests generate' and commit the result."
             exit 1
           fi
+      - name: The CLI builds on Windows and macOS
+        run: |
+          GOFLAGS= GOOS=windows go build -o /dev/null ./cmd/kubectl-neuroops
+          GOFLAGS= GOOS=darwin go build -o /dev/null ./cmd/kubectl-neuroops
       - name: Coverage
         run: go tool cover -func=cover.out | tail -n 1
 

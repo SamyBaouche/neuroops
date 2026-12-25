@@ -1,0 +1,171 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1216 638" width="1216" height="638" role="img" aria-label="kubectl neuroops tui -A">
+<rect width="100%" height="100%" rx="12" fill="#0d1520"/><circle cx="24" cy="22" r="6" fill="#ff5f57"/><circle cx="44" cy="22" r="6" fill="#febc2e"/><circle cx="64" cy="22" r="6" fill="#28c840"/><text x="608" y="27" fill="#8a97a8" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" text-anchor="middle">kubectl neuroops tui -A</text>
+<g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,DejaVu Sans Mono,monospace" font-size="14" xml:space="preserve">
+<text x="26.4" y="66" fill="#00d7ff" font-weight="700" textLength="84.3" lengthAdjust="spacingAndGlyphs">◆ NeuroOps</text>
+<text x="127.6" y="66" fill="#8a8a8a" textLength="252.9" lengthAdjust="spacingAndGlyphs">neuroops-demo · all namespaces</text>
+<text x="1054.9" y="66" fill="#00d787" textLength="50.6" lengthAdjust="spacingAndGlyphs">● live</text>
+<text x="1122.3" y="66" fill="#8a8a8a" textLength="67.4" lengthAdjust="spacingAndGlyphs">02:00:00</text>
+<text x="26.4" y="104" fill="#d6deeb" font-weight="700" textLength="8.4" lengthAdjust="spacingAndGlyphs">4</text>
+<text x="43.3" y="104" fill="#8a8a8a" textLength="75.9" lengthAdjust="spacingAndGlyphs">incidents</text>
+<text x="152.9" y="104" fill="#00d787" textLength="8.4" lengthAdjust="spacingAndGlyphs">1</text>
+<text x="169.7" y="104" fill="#8a8a8a" textLength="109.6" lengthAdjust="spacingAndGlyphs">pull requests</text>
+<text x="313.1" y="104" fill="#5fafff" textLength="8.4" lengthAdjust="spacingAndGlyphs">2</text>
+<text x="329.9" y="104" fill="#8a8a8a" textLength="101.2" lengthAdjust="spacingAndGlyphs">AI diagnoses</text>
+<text x="464.8" y="104" fill="#af87ff" textLength="8.4" lengthAdjust="spacingAndGlyphs">1</text>
+<text x="481.6" y="104" fill="#8a8a8a" textLength="185.5" lengthAdjust="spacingAndGlyphs">refused by a guardrail</text>
+<rect x="26.4" y="127" width="109.6" height="19" fill="#005f87"/>
+<text x="34.9" y="142" fill="#ffffff" font-weight="700" textLength="92.7" lengthAdjust="spacingAndGlyphs">1 Incidents</text>
+<text x="152.9" y="142" fill="#8a8a8a" textLength="84.3" lengthAdjust="spacingAndGlyphs">2 Policies</text>
+<text x="18.0" y="161" fill="#8a8a8a" textLength="16.9" lengthAdjust="spacingAndGlyphs">╭─</text>
+<text x="43.3" y="161" fill="#d6deeb" font-weight="700" textLength="109.6" lengthAdjust="spacingAndGlyphs">Incidents 1/4</text>
+<text x="161.3" y="161" fill="#8a8a8a" textLength="328.8" lengthAdjust="spacingAndGlyphs">──────────────────────────────────────╮</text>
+<text x="490.1" y="161" fill="#8a8a8a" textLength="16.9" lengthAdjust="spacingAndGlyphs">╭─</text>
+<text x="515.4" y="161" fill="#d6deeb" font-weight="700" textLength="59.0" lengthAdjust="spacingAndGlyphs">Details</text>
+<text x="582.8" y="161" fill="#8a8a8a" textLength="615.4" lengthAdjust="spacingAndGlyphs">────────────────────────────────────────────────────────────────────────╮</text>
+<text x="18.0" y="180" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<rect x="34.9" y="165" width="429.9" height="19" fill="#005f87"/>
+<text x="34.9" y="180" fill="#ffffff" font-weight="700" textLength="92.7" lengthAdjust="spacingAndGlyphs">● pr-opened</text>
+<text x="144.4" y="180" fill="#ffffff" font-weight="700" textLength="67.4" lengthAdjust="spacingAndGlyphs">shop-api</text>
+<text x="228.8" y="180" fill="#ffffff" font-weight="700" textLength="134.9" lengthAdjust="spacingAndGlyphs">neuroops-staging</text>
+<text x="439.5" y="180" fill="#ffffff" font-weight="700" textLength="25.3" lengthAdjust="spacingAndGlyphs">12s</text>
+<text x="481.6" y="180" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="490.1" y="180" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="506.9" y="180" fill="#d6deeb" font-weight="700" textLength="134.9" lengthAdjust="spacingAndGlyphs">Incident 3f2a91c</text>
+<text x="1189.8" y="180" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="18.0" y="199" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="34.9" y="199" fill="#af87ff" textLength="75.9" lengthAdjust="spacingAndGlyphs">◆ refused</text>
+<text x="144.4" y="199" fill="#d6deeb" textLength="50.6" lengthAdjust="spacingAndGlyphs">worker</text>
+<text x="211.9" y="199" fill="#8a8a8a" textLength="33.7" lengthAdjust="spacingAndGlyphs">shop</text>
+<text x="447.9" y="199" fill="#8a8a8a" textLength="16.9" lengthAdjust="spacingAndGlyphs">4m</text>
+<text x="481.6" y="199" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="490.1" y="199" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="506.9" y="199" fill="#8a8a8a" textLength="328.8" lengthAdjust="spacingAndGlyphs">Deployment/shop-api in neuroops-staging</text>
+<text x="1189.8" y="199" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="18.0" y="218" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="34.9" y="218" fill="#ffd700" textLength="84.3" lengthAdjust="spacingAndGlyphs">● reported</text>
+<text x="144.4" y="218" fill="#d6deeb" textLength="67.4" lengthAdjust="spacingAndGlyphs">checkout</text>
+<text x="228.8" y="218" fill="#8a8a8a" textLength="33.7" lengthAdjust="spacingAndGlyphs">shop</text>
+<text x="439.5" y="218" fill="#8a8a8a" textLength="25.3" lengthAdjust="spacingAndGlyphs">26m</text>
+<text x="481.6" y="218" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="490.1" y="218" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="1189.8" y="218" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="18.0" y="237" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="34.9" y="237" fill="#5fafff" textLength="92.7" lengthAdjust="spacingAndGlyphs">● diagnosed</text>
+<text x="144.4" y="237" fill="#d6deeb" textLength="50.6" lengthAdjust="spacingAndGlyphs">ledger</text>
+<text x="211.9" y="237" fill="#8a8a8a" textLength="67.4" lengthAdjust="spacingAndGlyphs">payments</text>
+<text x="447.9" y="237" fill="#8a8a8a" textLength="16.9" lengthAdjust="spacingAndGlyphs">3h</text>
+<text x="481.6" y="237" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="490.1" y="237" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="506.9" y="237" fill="#8a8a8a" textLength="50.6" lengthAdjust="spacingAndGlyphs">Status</text>
+<text x="625.0" y="237" fill="#00d787" textLength="92.7" lengthAdjust="spacingAndGlyphs">● pr-opened</text>
+<text x="1189.8" y="237" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="18.0" y="256" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="481.6" y="256" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="490.1" y="256" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="506.9" y="256" fill="#8a8a8a" textLength="84.3" lengthAdjust="spacingAndGlyphs">Remediator</text>
+<text x="625.0" y="256" fill="#d6deeb" textLength="59.0" lengthAdjust="spacingAndGlyphs">rollout</text>
+<text x="1189.8" y="256" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="18.0" y="275" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="481.6" y="275" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="490.1" y="275" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="506.9" y="275" fill="#8a8a8a" textLength="33.7" lengthAdjust="spacingAndGlyphs">Seen</text>
+<text x="625.0" y="275" fill="#d6deeb" textLength="109.6" lengthAdjust="spacingAndGlyphs">once, 12s ago</text>
+<text x="1189.8" y="275" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="18.0" y="294" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="481.6" y="294" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="490.1" y="294" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="506.9" y="294" fill="#8a8a8a" textLength="50.6" lengthAdjust="spacingAndGlyphs">Policy</text>
+<text x="625.0" y="294" fill="#d6deeb" textLength="143.3" lengthAdjust="spacingAndGlyphs">default (mode pr)</text>
+<text x="1189.8" y="294" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="18.0" y="313" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="481.6" y="313" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="490.1" y="313" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="506.9" y="313" fill="#8a8a8a" textLength="101.2" lengthAdjust="spacingAndGlyphs">Pull request</text>
+<text x="625.0" y="313" fill="#d6deeb" textLength="252.9" lengthAdjust="spacingAndGlyphs">https://github.com/o/r/pull/42</text>
+<text x="1189.8" y="313" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="18.0" y="332" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="481.6" y="332" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="490.1" y="332" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="1189.8" y="332" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="18.0" y="351" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="481.6" y="351" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="490.1" y="351" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="506.9" y="351" fill="#00d7ff" font-weight="700" textLength="101.2" lengthAdjust="spacingAndGlyphs">AI diagnosis</text>
+<text x="625.0" y="351" fill="#00d787" font-weight="700" textLength="75.9" lengthAdjust="spacingAndGlyphs">█████████</text>
+<text x="700.8" y="351" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">░</text>
+<text x="717.7" y="351" fill="#d6deeb" textLength="109.6" lengthAdjust="spacingAndGlyphs">90% confident</text>
+<text x="1189.8" y="351" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="18.0" y="370" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="481.6" y="370" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="490.1" y="370" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="523.8" y="370" fill="#d6deeb" textLength="657.5" lengthAdjust="spacingAndGlyphs">The readiness probe path was changed from /ready to /healthz/ready, which does</text>
+<text x="1189.8" y="370" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="18.0" y="389" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="481.6" y="389" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="490.1" y="389" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="523.8" y="389" fill="#d6deeb" textLength="236.0" lengthAdjust="spacingAndGlyphs">not exist and returns a 404.</text>
+<text x="1189.8" y="389" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="18.0" y="408" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="481.6" y="408" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="490.1" y="408" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="523.8" y="408" fill="#00d7ff" font-weight="700" textLength="16.9" lengthAdjust="spacingAndGlyphs">1.</text>
+<text x="549.1" y="408" fill="#d6deeb" textLength="396.2" lengthAdjust="spacingAndGlyphs">Set readinessProbe.httpGet.path back to /ready.</text>
+<text x="1189.8" y="408" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="18.0" y="427" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="481.6" y="427" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="490.1" y="427" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="523.8" y="427" fill="#00d7ff" font-weight="700" textLength="16.9" lengthAdjust="spacingAndGlyphs">2.</text>
+<text x="549.1" y="427" fill="#d6deeb" textLength="522.7" lengthAdjust="spacingAndGlyphs">Merge the pull request, then check that the rollout completes.</text>
+<text x="1189.8" y="427" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="18.0" y="446" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="481.6" y="446" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="490.1" y="446" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="1189.8" y="446" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="18.0" y="465" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="481.6" y="465" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="490.1" y="465" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="506.9" y="465" fill="#00d7ff" font-weight="700" textLength="67.4" lengthAdjust="spacingAndGlyphs">Decision</text>
+<text x="1189.8" y="465" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="18.0" y="484" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="481.6" y="484" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="490.1" y="484" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="523.8" y="484" fill="#d6deeb" textLength="598.5" lengthAdjust="spacingAndGlyphs">AI-proposed fix for shop-api: set readinessProbe.httpGet.path to /ready</text>
+<text x="1189.8" y="484" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="18.0" y="503" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="481.6" y="503" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="490.1" y="503" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="1189.8" y="503" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="18.0" y="522" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="481.6" y="522" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="490.1" y="522" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="506.9" y="522" fill="#00d7ff" font-weight="700" textLength="75.9" lengthAdjust="spacingAndGlyphs">Next step</text>
+<text x="1189.8" y="522" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="18.0" y="541" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="481.6" y="541" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="490.1" y="541" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="523.8" y="541" fill="#d6deeb" textLength="497.4" lengthAdjust="spacingAndGlyphs">Review and merge the pull request; Argo CD deploys the fix.</text>
+<text x="1189.8" y="541" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="18.0" y="560" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="481.6" y="560" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="490.1" y="560" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="1189.8" y="560" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="18.0" y="579" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="481.6" y="579" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="490.1" y="579" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="506.9" y="579" fill="#8a8a8a" textLength="109.6" lengthAdjust="spacingAndGlyphs">↓ more (PgDn)</text>
+<text x="1189.8" y="579" fill="#8a8a8a" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="18.0" y="598" fill="#8a8a8a" textLength="472.1" lengthAdjust="spacingAndGlyphs">╰──────────────────────────────────────────────────────╯</text>
+<text x="490.1" y="598" fill="#8a8a8a" textLength="708.1" lengthAdjust="spacingAndGlyphs">╰──────────────────────────────────────────────────────────────────────────────────╯</text>
+<text x="26.4" y="617" fill="#d6deeb" font-weight="700" textLength="16.9" lengthAdjust="spacingAndGlyphs">↑↓</text>
+<text x="51.7" y="617" fill="#8a8a8a" textLength="33.7" lengthAdjust="spacingAndGlyphs">move</text>
+<text x="110.7" y="617" fill="#d6deeb" font-weight="700" textLength="75.9" lengthAdjust="spacingAndGlyphs">PgUp/PgDn</text>
+<text x="195.0" y="617" fill="#8a8a8a" textLength="50.6" lengthAdjust="spacingAndGlyphs">scroll</text>
+<text x="270.9" y="617" fill="#d6deeb" font-weight="700" textLength="8.4" lengthAdjust="spacingAndGlyphs">o</text>
+<text x="287.8" y="617" fill="#8a8a8a" textLength="177.0" lengthAdjust="spacingAndGlyphs">open the pull request</text>
+<text x="490.1" y="617" fill="#d6deeb" font-weight="700" textLength="8.4" lengthAdjust="spacingAndGlyphs">/</text>
+<text x="506.9" y="617" fill="#8a8a8a" textLength="50.6" lengthAdjust="spacingAndGlyphs">filter</text>
+<text x="582.8" y="617" fill="#d6deeb" font-weight="700" textLength="25.3" lengthAdjust="spacingAndGlyphs">Tab</text>
+<text x="616.5" y="617" fill="#8a8a8a" textLength="67.4" lengthAdjust="spacingAndGlyphs">policies</text>
+<text x="709.3" y="617" fill="#d6deeb" font-weight="700" textLength="8.4" lengthAdjust="spacingAndGlyphs">q</text>
+<text x="726.1" y="617" fill="#8a8a8a" textLength="33.7" lengthAdjust="spacingAndGlyphs">quit</text>
+</g></svg>

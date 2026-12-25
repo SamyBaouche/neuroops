@@ -4,8 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"regexp"
+	"strconv"
 	"strings"
-	"text/tabwriter"
 	"time"
 )
 
@@ -17,7 +18,7 @@ const (
 )
 
 // WriteIncidents prints incidents as a table or JSON.
-func WriteIncidents(w io.Writer, incidents []Incident, format string, now time.Time) error {
+func WriteIncidents(w io.Writer, th Theme, incidents []Incident, format string, now time.Time) error {
 	if format == FormatJSON {
 		return writeJSON(w, incidents)
 	}
@@ -25,17 +26,17 @@ func WriteIncidents(w io.Writer, incidents []Incident, format string, now time.T
 		_, err := fmt.Fprintln(w, "No incidents. NeuroOps has not reported anything here.")
 		return err
 	}
-	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-	_, _ = fmt.Fprintln(tw, "ID\tNAMESPACE\tWORKLOAD\tREMEDIATOR\tSTATUS\tEVENTS\tLAST SEEN\tPULL REQUEST")
+	rows := [][]string{{"ID", "NAMESPACE", "WORKLOAD", "REMEDIATOR", "STATUS", "EVENTS", "LAST SEEN", "PULL REQUEST"}}
 	for _, inc := range incidents {
-		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%d\t%s\t%s\n", inc.ID, inc.Namespace, inc.Workload,
-			inc.Remediator, inc.Status, inc.Count, Age(now, inc.LastSeen), orNone(inc.PullRequest))
+		rows = append(rows, []string{th.accent(inc.ID), inc.Namespace, th.bold(inc.Workload), inc.Remediator,
+			th.status(inc.Status), fmt.Sprint(inc.Count), Age(now, inc.LastSeen), orNone(inc.PullRequest)})
 	}
-	return tw.Flush()
+	_, err := io.WriteString(w, th.table(rows))
+	return err
 }
 
 // WritePolicies prints policies as a table or JSON.
-func WritePolicies(w io.Writer, policies []Policy, format string, now time.Time) error {
+func WritePolicies(w io.Writer, th Theme, policies []Policy, format string, now time.Time) error {
 	if format == FormatJSON {
 		return writeJSON(w, policies)
 	}
@@ -43,64 +44,120 @@ func WritePolicies(w io.Writer, policies []Policy, format string, now time.Time)
 		_, err := fmt.Fprintln(w, "No RemediationPolicy. Create one to let NeuroOps act.")
 		return err
 	}
-	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-	_, _ = fmt.Fprintln(tw, "NAME\tMODE\tNAMESPACES\tLAST RESULT\tLAST WORKLOAD\tWHEN")
+	rows := [][]string{{"NAME", "MODE", "NAMESPACES", "LAST RESULT", "LAST WORKLOAD", "WHEN"}}
 	for _, p := range policies {
 		when := none
 		if !p.LastTime.IsZero() {
 			when = Age(now, p.LastTime) + " ago"
 		}
-		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", p.Name, p.Mode, p.Namespaces,
-			orNone(p.LastResult), orNone(p.LastWorkload), when)
+		last := none
+		if p.LastResult != "" {
+			last = th.status(p.LastResult)
+		}
+		rows = append(rows, []string{th.bold(p.Name), th.mode(p.Mode), p.Namespaces, last, orNone(p.LastWorkload), when})
 	}
-	return tw.Flush()
+	_, err := io.WriteString(w, th.table(rows))
+	return err
+}
+
+func (t Theme) mode(mode string) string {
+	if mode == "pr" {
+		return t.green(mode)
+	}
+	return t.yellow(mode)
 }
 
 // Explain prints one incident: what failed, the proposed change and the
 // timeline of what NeuroOps did.
-func Explain(w io.Writer, inc Incident, format string, now time.Time) error {
+func Explain(w io.Writer, th Theme, inc Incident, format string, now time.Time) error {
 	if format == FormatJSON {
 		return writeJSON(w, inc)
 	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "Incident %s: %s in %s\n\n", inc.ID, inc.Workload, inc.Namespace)
-	fmt.Fprintf(&b, "  Remediator    %s\n", inc.Remediator)
-	fmt.Fprintf(&b, "  Status        %s\n", inc.Status)
-	fmt.Fprintf(&b, "  Seen          %d times, first %s ago, last %s ago\n", inc.Count,
-		Age(now, inc.FirstSeen), Age(now, inc.LastSeen))
-	if inc.Policy != "" {
-		fmt.Fprintf(&b, "  Policy        %s (mode %s)\n", inc.Policy, inc.Mode)
-	}
-	if inc.PullRequest != "" {
-		fmt.Fprintf(&b, "  Pull request  %s\n", inc.PullRequest)
-	}
-	fmt.Fprintf(&b, "\nDiagnosis and proposed change\n  %s\n", inc.Summary)
-	if len(inc.Advice) > 0 {
-		fmt.Fprintf(&b, "\nAI advisor\n  %s\n", inc.Advice[0])
-		for i, step := range inc.Advice[1:] {
-			fmt.Fprintf(&b, "  %d. %s\n", i+1, step)
+	_, err := io.WriteString(w, strings.Join(details(th, inc, now, 100), "\n")+"\n")
+	return err
+}
+
+// confidenceRE reads the first line of the advice: "Cause (90% confident): ...".
+var confidenceRE = regexp.MustCompile(`^Cause \((\d+)% confident\): (.*)$`)
+
+// details renders an incident as lines of at most cols columns.
+func details(th Theme, inc Incident, now time.Time, cols int) []string {
+	cols = max(cols, 24)
+	lines := []string{th.bold("Incident " + inc.ID), th.dim(inc.Workload + " in " + inc.Namespace), ""}
+	field := func(name, value string) { lines = append(lines, th.dim(pad(name, 14))+value) }
+	section := func(title, body string) {
+		lines = append(lines, "", th.accent(title))
+		for _, l := range wrap(body, cols-2) {
+			lines = append(lines, "  "+l)
 		}
 	}
-	fmt.Fprintf(&b, "\nNext step\n  %s\n", nextStep(inc))
-	b.WriteString("\nTimeline\n")
-	for _, e := range inc.Timeline {
-		fmt.Fprintf(&b, "  %-8s %-10s %s\n", Age(now, e.Time)+" ago", e.Status, e.Message)
+	field("Status", th.status(inc.Status))
+	field("Remediator", inc.Remediator)
+	seen := "once, " + Age(now, inc.LastSeen) + " ago"
+	if inc.Count > 1 {
+		seen = fmt.Sprintf("%d times, first %s ago, last %s ago", inc.Count, Age(now, inc.FirstSeen), Age(now, inc.LastSeen))
 	}
-	_, err := io.WriteString(w, b.String())
-	return err
+	field("Seen", seen)
+	if inc.Policy != "" {
+		field("Policy", inc.Policy+" (mode "+inc.Mode+")")
+	}
+	if inc.PullRequest != "" {
+		field("Pull request", inc.PullRequest)
+	}
+
+	if len(inc.Advice) > 0 {
+		cause := inc.Advice[0]
+		title := "AI diagnosis"
+		if m := confidenceRE.FindStringSubmatch(cause); m != nil {
+			cause = m[2]
+			percent, _ := strconv.Atoi(m[1])
+			title += "  " + th.bar(percent) + " " + m[1] + "% confident"
+		}
+		section(title, cause)
+		for i, step := range inc.Advice[1:] {
+			for j, l := range wrap(step, cols-5) {
+				prefix := "     "
+				if j == 0 {
+					prefix = "  " + th.accent(fmt.Sprint(i+1)+".") + " "
+				}
+				lines = append(lines, prefix+l)
+			}
+		}
+	}
+	// The pull request has its own line above.
+	section("Decision", strings.TrimPrefix(inc.Summary, "Opened "+inc.PullRequest+": "))
+	section("Next step", nextStep(inc))
+	lines = append(lines, "", th.accent("Timeline"))
+	for _, e := range inc.Timeline {
+		lines = append(lines, "  "+th.dim(pad(Age(now, e.Time)+" ago", 9))+th.status(e.Status))
+		for _, l := range wrap(e.Message, cols-11) {
+			lines = append(lines, strings.Repeat(" ", 11)+th.dim(l))
+		}
+	}
+	return lines
+}
+
+// bar draws a percentage on ten columns.
+func (t Theme) bar(percent int) string {
+	full := min(max(percent, 0), 100) / 10
+	paint := t.green
+	if percent < 70 { // the operator does not propose a change below 70%
+		paint = t.yellow
+	}
+	return paint(strings.Repeat("█", full)) + t.dim(strings.Repeat("░", 10-full))
 }
 
 func nextStep(inc Incident) string {
 	switch inc.Status {
-	case "pr-opened":
+	case statusPROpened:
 		return "Review and merge the pull request; Argo CD deploys the fix."
-	case "reported":
+	case statusReported:
 		return "Apply the proposed change in Git, or switch the policy to pr mode to get a pull request."
-	case "diagnosed":
+	case statusDiagnosed:
 		return "This one needs a human (credentials, registry, missing image): see the diagnosis above."
-	case "refused":
+	case statusRefused:
 		return "A guardrail stopped the fix: check the policy caps before raising them."
-	case "pr-failed":
+	case statusPRFailed:
 		return "Check the operator logs and the GitHub token (Secret neuroops-github)."
 	}
 	return "Check the operator logs: kubectl logs -n neuroops-system deploy/neuroops"

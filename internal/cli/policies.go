@@ -5,24 +5,12 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"time"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	remediationv1alpha1 "github.com/SamyBaouche/neuroops/api/v1alpha1"
 )
-
-// Policy is the summary of a RemediationPolicy shown by "policies".
-type Policy struct {
-	Name            string    `json:"name"`
-	Mode            string    `json:"mode"`
-	Namespaces      string    `json:"namespaces"`
-	LastResult      string    `json:"lastResult,omitempty"`
-	LastWorkload    string    `json:"lastWorkload,omitempty"`
-	LastTime        time.Time `json:"lastTime,omitzero"`
-	LastPullRequest string    `json:"lastPullRequest,omitempty"`
-}
 
 // LoadPolicies lists the RemediationPolicies (cluster-scoped), sorted by name.
 func LoadPolicies(ctx context.Context, c client.Reader) ([]Policy, error) {

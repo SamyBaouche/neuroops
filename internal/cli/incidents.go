@@ -16,39 +16,13 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// Incident groups the NeuroOps events about one workload and one remediator.
-type Incident struct {
-	ID          string    `json:"id"`
-	Namespace   string    `json:"namespace"`
-	Workload    string    `json:"workload"`
-	Remediator  string    `json:"remediator"`
-	Status      string    `json:"status"`
-	Summary     string    `json:"summary"`
-	Policy      string    `json:"policy,omitempty"`
-	Mode        string    `json:"mode,omitempty"`
-	PullRequest string    `json:"pullRequest,omitempty"`
-	Count       int32     `json:"count"`
-	FirstSeen   time.Time `json:"firstSeen"`
-	LastSeen    time.Time `json:"lastSeen"`
-	Timeline    []Entry   `json:"timeline,omitempty"`
-	// Advice is the AI diagnosis: the cause first, then the steps to fix it.
-	Advice []string `json:"advice,omitempty"`
-}
-
-// Entry is one event of an incident's timeline.
-type Entry struct {
-	Time    time.Time `json:"time"`
-	Status  string    `json:"status"`
-	Message string    `json:"message"`
-}
-
 // statusByReason maps the operator's event reasons to a short status.
 var statusByReason = map[string]string{
-	"NeuroOpsRemediationPlanned": "reported",
-	"NeuroOpsDiagnosis":          "diagnosed",
-	"NeuroOpsPullRequestOpened":  "pr-opened",
-	"NeuroOpsPullRequestFailed":  "pr-failed",
-	"NeuroOpsRemediationRefused": "refused",
+	"NeuroOpsRemediationPlanned": statusReported,
+	"NeuroOpsDiagnosis":          statusDiagnosed,
+	"NeuroOpsPullRequestOpened":  statusPROpened,
+	"NeuroOpsPullRequestFailed":  statusPRFailed,
+	"NeuroOpsRemediationRefused": statusRefused,
 }
 
 // reasonAdvice is the event that carries the AI diagnosis.

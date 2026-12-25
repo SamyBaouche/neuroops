@@ -2,10 +2,12 @@
 // incidents the operator detected, explains one, shows the remediation
 // policies, and offers a live view of both.
 //
+//	kubectl neuroops tui
+//	kubectl neuroops demo
+//	kubectl neuroops doctor
 //	kubectl neuroops incidents -A
 //	kubectl neuroops explain 3f2a91c
 //	kubectl neuroops policies
-//	kubectl neuroops tui
 package main
 
 import (
@@ -34,6 +36,26 @@ type options struct {
 	overrides     *clientcmd.ConfigOverrides
 	allNamespaces bool
 	output        string
+	noColor       bool
+}
+
+func (o *options) theme() cli.Theme {
+	if o.noColor {
+		return cli.Theme{}
+	}
+	return cli.ThemeFor(os.Stdout)
+}
+
+// cluster is the name of the kubeconfig context in use.
+func (o *options) cluster() string {
+	raw, err := o.clientConfig().RawConfig()
+	if err != nil {
+		return ""
+	}
+	if o.overrides.CurrentContext != "" {
+		return o.overrides.CurrentContext
+	}
+	return raw.CurrentContext
 }
 
 func (o *options) clientConfig() clientcmd.ClientConfig {
@@ -88,8 +110,45 @@ func newRoot() *cobra.Command {
 	flags.BoolVarP(&o.allNamespaces, "all-namespaces", "A", false, "read every namespace")
 	flags.StringVarP(&o.output, "output", "o", cli.FormatTable, "output format: table or json")
 
-	root.AddCommand(incidentsCmd(o), explainCmd(o), policiesCmd(o), tuiCmd(o))
+	flags.BoolVar(&o.noColor, "no-color", false, "print plain text (also with NO_COLOR, or when piped)")
+
+	const see, try, setup = "see", "try", "setup"
+	root.AddGroup(&cobra.Group{ID: see, Title: "See what happened"}, &cobra.Group{ID: try, Title: "Try it"},
+		&cobra.Group{ID: setup, Title: "Set up"})
+	add := func(group string, commands ...*cobra.Command) {
+		for _, c := range commands {
+			c.GroupID = group
+			root.AddCommand(c)
+		}
+	}
+	add(see, tuiCmd(o), incidentsCmd(o), explainCmd(o), policiesCmd(o))
+	add(try, demoCmd(o))
+	add(setup, doctorCmd(o))
+	root.SetCompletionCommandGroupID(setup)
+
+	// The root command shows the home screen, the others keep the standard help.
+	standard := root.HelpFunc()
+	root.SetHelpFunc(func(cmd *cobra.Command, args []string) {
+		if cmd != root {
+			standard(cmd, args)
+			return
+		}
+		_ = cli.Home(cmd.OutOrStdout(), o.theme(), version, homeCommands(root), cli.Columns(os.Stdout))
+	})
 	return root
+}
+
+// homeCommands lists the commands group by group, so that a new one always shows up.
+func homeCommands(root *cobra.Command) []cli.Command {
+	var out []cli.Command
+	for _, g := range root.Groups() {
+		for _, c := range root.Commands() {
+			if c.GroupID == g.ID && c.IsAvailableCommand() {
+				out = append(out, cli.Command{Group: g.Title, Name: c.Name(), Short: c.Short})
+			}
+		}
+	}
+	return out
 }
 
 func incidentsCmd(o *options) *cobra.Command {
@@ -110,7 +169,7 @@ func incidentsCmd(o *options) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return cli.WriteIncidents(cmd.OutOrStdout(), incidents, o.output, time.Now())
+			return cli.WriteIncidents(cmd.OutOrStdout(), o.theme(), incidents, o.output, time.Now())
 		},
 	}
 }
@@ -136,7 +195,7 @@ func explainCmd(o *options) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return cli.Explain(cmd.OutOrStdout(), inc, o.output, time.Now())
+			return cli.Explain(cmd.OutOrStdout(), o.theme(), inc, o.output, time.Now())
 		},
 	}
 }
@@ -159,7 +218,7 @@ func policiesCmd(o *options) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return cli.WritePolicies(cmd.OutOrStdout(), policies, o.output, time.Now())
+			return cli.WritePolicies(cmd.OutOrStdout(), o.theme(), policies, o.output, time.Now())
 		},
 	}
 }
@@ -167,19 +226,63 @@ func policiesCmd(o *options) *cobra.Command {
 func tuiCmd(o *options) *cobra.Command {
 	var interval time.Duration
 	cmd := &cobra.Command{
-		Use:   "tui",
-		Short: "Live view of incidents and policies (Ctrl-C to quit)",
-		Args:  cobra.NoArgs,
+		Use:     "tui",
+		Aliases: []string{"watch"},
+		Short:   "Full-screen live view: incidents, AI diagnosis, pull requests, policies",
+		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			c, ns, err := o.kubeClient()
 			if err != nil {
 				return err
 			}
-			return cli.Watch(cmd.Context(), cmd.OutOrStdout(), c, ns, interval)
+			scope := ns
+			if scope == "" {
+				scope = "all namespaces"
+			}
+			screen := &cli.Screen{Theme: o.theme(), Cluster: o.cluster(), Scope: scope}
+			return cli.Run(cmd.Context(), screen, c, ns, interval)
 		},
 	}
 	cmd.Flags().DurationVar(&interval, "interval", 2*time.Second, "refresh interval")
 	return cmd
+}
+
+func demoCmd(o *options) *cobra.Command {
+	demo := cli.Demo{}
+	cmd := &cobra.Command{
+		Use:   "demo",
+		Short: "Break a test app, and watch NeuroOps find and fix it (2 min)",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			c, _, err := o.kubeClient()
+			if err != nil {
+				return err
+			}
+			demo.Client, demo.Steps = c, cli.Steps{W: cmd.OutOrStdout(), Theme: o.theme()}
+			return demo.Run(cmd.Context())
+		},
+	}
+	cmd.Flags().StringVar(&demo.Image, "image", cli.DemoImage, "a web server that answers / on port 80")
+	cmd.Flags().BoolVar(&demo.Keep, "keep", false, "do not delete the namespace at the end")
+	return cmd
+}
+
+func doctorCmd(o *options) *cobra.Command {
+	return &cobra.Command{
+		Use:   "doctor",
+		Short: "Check that NeuroOps is installed and ready",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if err := o.checkOutput(); err != nil {
+				return err
+			}
+			c, _, err := o.kubeClient()
+			if err != nil {
+				return err
+			}
+			return cli.WriteChecks(cmd.OutOrStdout(), o.theme(), cli.Doctor(cmd.Context(), c), o.output)
+		},
+	}
 }
 
 func main() {
