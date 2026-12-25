@@ -40,7 +40,8 @@ spec:
                 storage: "0.00011"
             prometheus:
               internal:
-                serviceName: neuroops-monitoring-kube-prom-prometheus
+                # The name the Prometheus operator always uses, whatever the Helm release.
+                serviceName: prometheus-operated
                 namespaceName: monitoring
                 port: 9090
             metrics:

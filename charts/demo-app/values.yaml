@@ -120,7 +120,7 @@ rollout:
     - pause: { duration: 90s }
     - setWeight: 100
   analysis:
-    prometheusAddress: http://neuroops-monitoring-kube-prom-prometheus.monitoring.svc:9090
+    prometheusAddress: http://prometheus-operated.monitoring.svc:9090
     interval: 30s
     initialDelay: 45s
     count: 8
