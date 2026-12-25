@@ -56,3 +56,4 @@ terraform/envs/demo/.helm/
 
 # MkDocs
 site/
+__pycache__/
