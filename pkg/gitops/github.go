@@ -62,6 +62,9 @@ func NewGitHub() *GitHub {
 
 var _ Opener = (*GitHub)(nil)
 
+// keySHA is the field GitHub uses for commit and file hashes.
+const keySHA = "sha"
+
 // Open creates the branch, commits the edited file and opens the pull
 // request. If an open pull request already exists for the branch, it returns
 // it without changing anything.
@@ -116,7 +119,7 @@ func (g *GitHub) Open(ctx context.Context, req Request) (Result, error) {
 
 	// 4. Branch (a leftover branch from a closed or merged PR is reused).
 	err = g.do(ctx, req.Token, http.MethodPost, repo+"/git/refs",
-		map[string]string{"ref": "refs/heads/" + req.Branch, "sha": ref.Object.SHA}, nil)
+		map[string]string{"ref": "refs/heads/" + req.Branch, keySHA: ref.Object.SHA}, nil)
 	if err != nil {
 		// 422 means the branch already exists; anything else is a real error.
 		var apiErr *APIError
@@ -125,7 +128,7 @@ func (g *GitHub) Open(ctx context.Context, req Request) (Result, error) {
 		}
 		// Its old commits may conflict with the base branch: start again from the base.
 		if err := g.do(ctx, req.Token, http.MethodPatch, repo+"/git/refs/heads/"+req.Branch,
-			map[string]any{"sha": ref.Object.SHA, "force": true}, nil); err != nil {
+			map[string]any{keySHA: ref.Object.SHA, "force": true}, nil); err != nil {
 			return Result{}, fmt.Errorf("reset branch %s: %w", req.Branch, err)
 		}
 	}
@@ -134,7 +137,7 @@ func (g *GitHub) Open(ctx context.Context, req Request) (Result, error) {
 	commit := map[string]string{
 		"message": req.Title,
 		"content": base64.StdEncoding.EncodeToString(src),
-		"sha":     file.SHA,
+		keySHA:    file.SHA,
 		"branch":  req.Branch,
 	}
 	if err := g.do(ctx, req.Token, http.MethodPut, contentsPath, commit, nil); err != nil {
