@@ -208,6 +208,7 @@ func main() {
 		rollout.New(mgr.GetClient()),
 		containerconfig.New(),
 	)
+	controller.InitMetrics(registry.All())
 
 	podWatcher := &controller.PodWatcher{
 		Client:   mgr.GetClient(),

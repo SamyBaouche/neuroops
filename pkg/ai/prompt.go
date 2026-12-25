@@ -27,6 +27,22 @@ Answer with one JSON object and nothing else:
   "changes": [{"key": "...", "to": "..."}]
 }
 
+Categories, take the most specific one:
+- out_of_memory: killed for exceeding the memory limit
+- bad_image: wrong image, tag or registry access
+- bad_probe: the application runs, but a readiness or liveness probe is wrong (path, port, timing)
+- missing_configuration: a Secret, ConfigMap, key or variable does not exist
+- bad_configuration: a setting other than a probe exists with a wrong value
+- dependency_unavailable: another service, a database or DNS does not answer
+- insufficient_resources: the pod cannot be scheduled or lacks CPU
+- application_bug: the code itself fails, with a valid configuration
+- unknown: the facts do not show the cause
+
+Confidence:
+- 0.9 or more: a log line, an event or the status states the cause directly
+- 0.6 to 0.8: the cause is inferred from a change or an indirect symptom
+- 0.4 or less: there is no log, event or change that points to a cause. Use "unknown" and propose no change.
+
 Rules for "changes":
 - Only keys listed in "editable". Its values are the current ones. "image.tag" only to a tag in "knownTags".
 - At most 3, and only when they fix the root cause. Otherwise return [] and explain the fix in "steps".

@@ -16,10 +16,11 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
-func histogramCount(t *testing.T, h *prometheus.HistogramVec, label string) uint64 {
+// mttrSamples counts the recoveries recorded for the oomkill remediator.
+func mttrSamples(t *testing.T) uint64 {
 	t.Helper()
 	var m dto.Metric
-	if err := h.WithLabelValues(label).(prometheus.Histogram).Write(&m); err != nil {
+	if err := mttrSeconds.WithLabelValues("oomkill").(prometheus.Histogram).Write(&m); err != nil {
 		t.Fatal(err)
 	}
 	return m.GetHistogram().GetSampleCount()
@@ -43,7 +44,7 @@ func TestRecoveryWatcherRecordsMTTR(t *testing.T) {
 
 	rec := record.NewFakeRecorder(5)
 	req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: "shop", Name: "api"}}
-	before := histogramCount(t, mttrSeconds, "oomkill")
+	before := mttrSamples(t)
 
 	// Still degraded: the incident stays open.
 	w := &RecoveryWatcher{Client: fake.NewClientBuilder().WithObjects(deploymentWithStatus(1)).Build(),
@@ -60,7 +61,7 @@ func TestRecoveryWatcherRecordsMTTR(t *testing.T) {
 	if _, err := w.Reconcile(context.Background(), req); err != nil {
 		t.Fatal(err)
 	}
-	if got := histogramCount(t, mttrSeconds, "oomkill") - before; got != 1 {
+	if got := mttrSamples(t) - before; got != 1 {
 		t.Fatalf("mttr samples = %d, want 1", got)
 	}
 	event := <-rec.Events
@@ -72,14 +73,21 @@ func TestRecoveryWatcherRecordsMTTR(t *testing.T) {
 	if _, err := w.Reconcile(context.Background(), req); err != nil {
 		t.Fatal(err)
 	}
-	if got := histogramCount(t, mttrSeconds, "oomkill") - before; got != 1 {
+	if got := mttrSamples(t) - before; got != 1 {
 		t.Fatalf("mttr samples = %d after a second reconcile, want 1", got)
 	}
 
-	// Deleted Deployment: no error.
+	// Deleted Deployment: the incident is dropped, without an MTTR sample.
 	req.Name = "gone"
+	tracker.Open("shop/Deployment/gone", "oomkill", now)
 	if _, err := w.Reconcile(context.Background(), req); err != nil {
 		t.Fatal(err)
+	}
+	if _, _, open := tracker.Close("shop/Deployment/gone"); open {
+		t.Error("the incident of a deleted Deployment must not stay open")
+	}
+	if got := mttrSamples(t) - before; got != 1 {
+		t.Errorf("mttr samples = %d after a deletion, want 1", got)
 	}
 }
 

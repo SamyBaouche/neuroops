@@ -102,7 +102,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(increase(neuroops_remediations_total{result=\"pr-opened\"}[24h]))",
+          "expr": "sum(increase(neuroops_remediations_total{result=\"pr-opened\"}[24h])) or vector(0)",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"

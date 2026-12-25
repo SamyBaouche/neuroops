@@ -56,6 +56,10 @@ ai:
 make eval    # recorded incidents, real model, report in docs/ai-eval.md
 ```
 
+Latest result: 7/7 on Nova 2 Lite ([report](ai-eval.md)), after 5/6 with the first prompt. This is a
+small set, written by us and used to improve the prompt: it catches regressions, it does not
+measure accuracy in production. It checks the category, the changed setting and the confidence, not the wording of the steps.
+
 Metrics: `neuroops_ai_requests_total`, `neuroops_ai_tokens_total`,
 `neuroops_ai_cost_usd_total`, `neuroops_ai_duration_seconds`, `neuroops_ai_changes_total`.
 They are on the NeuroOps operator dashboard in Grafana.

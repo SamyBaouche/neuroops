@@ -3,6 +3,8 @@ package controller
 import (
 	"github.com/prometheus/client_golang/prometheus"
 	"sigs.k8s.io/controller-runtime/pkg/metrics"
+
+	"github.com/SamyBaouche/neuroops/pkg/remediator"
 )
 
 // Operator metrics, served on the manager's /metrics endpoint next to the
@@ -67,6 +69,17 @@ var (
 func init() {
 	metrics.Registry.MustRegister(findingsTotal, remediationsTotal, detectToPRSeconds, mttrSeconds, openIncidents,
 		aiRequestsTotal, aiTokensTotal, aiCostUSD, aiDurationSeconds, aiChangesTotal)
+}
+
+// InitMetrics creates the series of each remediator at zero. Prometheus only
+// sees increases between two samples: without this, the first incident after a
+// start is missing from the dashboards.
+func InitMetrics(remediators []remediator.Remediator) {
+	for _, r := range remediators {
+		findingsTotal.WithLabelValues(r.Name())
+		detectToPRSeconds.WithLabelValues(r.Name())
+		mttrSeconds.WithLabelValues(r.Name())
+	}
 }
 
 // labelRemediator is the metric label naming the remediator.
