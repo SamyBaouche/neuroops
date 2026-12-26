@@ -1,0 +1,5 @@
+date,mode,scenario,pr_opened_s,merged_s,recovered_s,requests,availability_pct
+2026-12-25T22:03Z,neuroops,bad-probe,98,2070,2076,9954,100.00
+2026-12-26T00:02Z,neuroops,bad-probe,99,123,129,642,100.00
+2026-12-26T02:28Z,manual,bad-tag,,251,256,1254,100.00
+2026-12-26T04:54Z,neuroops,bad-tag,97,208,214,1018,100.00
