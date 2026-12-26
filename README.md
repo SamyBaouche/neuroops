@@ -62,9 +62,26 @@ After a few seconds, an event says which memory limit NeuroOps would set. To wat
 
 ### The CLI
 
+macOS and Linux, Intel or ARM:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/SamyBaouche/neuroops/main/scripts/install.sh | sh
+```
+
+Windows, in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/SamyBaouche/neuroops/main/scripts/install.ps1 | iex
+```
+
+Both check the SHA-256 of the download, and [CI runs them](.github/workflows/install.yml) on the three systems. Or, with
+[krew](https://krew.sigs.k8s.io/):
+
 ```bash
 kubectl krew install --manifest-url=https://github.com/SamyBaouche/neuroops/releases/latest/download/neuroops.yaml
 ```
+
+Then `kubectl neuroops doctor` checks the operator, and `kubectl neuroops demo` breaks a test app and repairs it.
 
 ![The home screen of kubectl neuroops: the logo in blue, and every command](docs/images/cli-home.svg)
 
