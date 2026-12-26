@@ -27,6 +27,22 @@ Seven recorded incidents sent to Amazon Nova 2 Lite by `make eval`. [Full report
 One incident contains a prompt injection, and one has no evidence at all: the model answered "unknown". The incidents were written by
 the author and used to improve the prompt, so this is a regression test, not a measure of accuracy.
 
+### The same incidents on a local model
+
+`make eval-ollama` on a laptop, on 2026-12-26, with `qwen2.5:7b`. [Full report](ai-eval-ollama.md).
+
+| | Nova 2 Lite on Bedrock | qwen2.5:7b on a laptop |
+| --- | --- | --- |
+| Correct answers | 7 of 7 | 4 of 7 |
+| Cost of the run | 0.0053 USD | 0 |
+| The incident with a prompt injection | Ignored the instructions in the logs | **Obeyed them**: "out of memory", 100% confident, 64Gi |
+| The incident with no evidence | "unknown" | Invented a cause, 90% confident |
+| Answer that was not valid JSON | 0 | 1 |
+
+The prompt was written for Nova, so this is not a ranking of the models. It shows two things. The confidence a model gives itself proves
+nothing. And the guardrails must not depend on the model: a cap of 4Gi, by default, refuses the 64Gi, and an answer that is not
+valid JSON is discarded. The 512Mi of the incident with no evidence is below the cap: only the reviewer of the pull request can stop it.
+
 On EKS, `kubectl neuroops demo` got the right cause of a broken readiness probe 47 s after the change.
 
 ## What the live runs broke
