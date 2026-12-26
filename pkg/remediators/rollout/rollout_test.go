@@ -228,3 +228,17 @@ func TestStuckIgnoresAStaleStatus(t *testing.T) {
 		t.Error("an up-to-date condition must be reported")
 	}
 }
+
+// Seen on EKS: ten seconds after a fix was merged, the condition still named the
+// broken ReplicaSet, and the advisor proposed to undo the fix.
+func TestDetectIgnoresTheReplicaSetThatWasReplaced(t *testing.T) {
+	r := with(
+		deployment(true), // its message names api-aaa111
+		replicaSet(newHash, "2", ctr("api", "ghcr.io/acme/api:v2", "256Mi")),
+		replicaSet(oldHash, "3", ctr("api", "ghcr.io/acme/api:v1", "256Mi")),
+	)
+	f, err := r.Detect(context.Background(), pod(""))
+	if err != nil || f != nil {
+		t.Errorf("finding = %+v, err = %v, want none", f, err)
+	}
+}
