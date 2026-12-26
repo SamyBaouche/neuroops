@@ -264,6 +264,7 @@ func demoCmd(o *options) *cobra.Command {
 	}
 	cmd.Flags().StringVar(&demo.Image, "image", cli.DemoImage, "a web server that answers / on port 80")
 	cmd.Flags().StringVar(&demo.Report, "report", "", "also write the final report to this file, in Markdown")
+	cmd.Flags().DurationVar(&demo.Pause, "pause", 0, "time to read the diagnosis before the report, for a recording")
 	cmd.Flags().BoolVar(&demo.Keep, "keep", false, "do not delete the namespace at the end")
 	return cmd
 }

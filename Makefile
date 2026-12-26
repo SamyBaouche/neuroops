@@ -271,6 +271,16 @@ gameday: ## Inject the 4 failures in a throwaway namespace and measure NeuroOps'
 ai-demo: ## Break a readiness probe and show the AI diagnosis and proposed fix (about 2 min).
 	@go run ./cmd/kubectl-neuroops demo
 
+.PHONY: demo-video
+demo-video: cli ## Record the CLI on the demo cluster: docs/images/demo.gif and bin/neuroops-demo.mp4 (needs vhs, about 5 min).
+	@command -v vhs >/dev/null || { echo "Install it first: brew install vhs"; exit 1; }
+	@./bin/kubectl-neuroops doctor
+	@kubectl delete namespace neuroops-demo --ignore-not-found --timeout=2m >/dev/null
+	@PATH="$$PWD/bin:$$PATH" vhs docs/demo.tape; code=$$?; \
+		kubectl delete namespace neuroops-demo --ignore-not-found --wait=false >/dev/null; \
+		kubectl delete remediationpolicy 00-neuroops-demo --ignore-not-found >/dev/null; \
+		[ $$code -eq 0 ] && ls -lh docs/images/demo.gif bin/neuroops-demo.mp4
+
 .PHONY: karpenter-demo
 karpenter-demo: ## Ask for more CPU than the nodes have, and time Karpenter adding then removing a Spot node (about 5 min).
 	@./scripts/karpenter-demo.sh
