@@ -158,10 +158,12 @@ You do not need an AWS account. Start with [your first remediator in 30 minutes]
 
 | Path | Content |
 | --- | --- |
-| `pkg/`, `internal/`, `cmd/` | The operator, the CLI and the DORA exporter, in Go |
-| `charts/` | Helm charts of the operator and the demo app |
-| `terraform/`, `argocd/` | The AWS platform and everything that runs on it |
-| `examples/` | Failures to try, and the [demo app](docs/demo-app.md) |
+| `cmd/`, `internal/`, `pkg/`, `api/` | The operator, the CLI and the DORA exporter, in Go |
+| `charts/`, `config/` | Helm charts, and the generated manifests |
+| `terraform/`, `argocd/`, `monitoring/` | The AWS platform and everything that runs on it |
+| `examples/`, `scripts/`, `test/` | Failures to try, the [demo app](docs/demo-app.md), measurements, end-to-end tests |
+
+Every folder is explained in [where to find what](docs/code-map.md).
 
 ## Author
 

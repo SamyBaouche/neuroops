@@ -15,6 +15,8 @@ Terraform installs Argo CD and one root Application. The root syncs
 | 1 | `demo-app-staging` | Demo API in `neuroops-staging`, deployed by CI on every merge, watched by NeuroOps |
 | 1 | `demo-app-prod` | Demo API in `neuroops` as a canary, changed only by promotion PRs |
 | 1 | `neuroops-operator` | The NeuroOps operator from the released chart (pr mode on staging) |
+| 1 | `karpenter`, `karpenter-nodes` | Adds and removes Spot nodes on demand |
+| 1 | `opencost` | Cost per namespace, and its dashboard |
 | 1 | `dora` | DORA metrics exporter and its Grafana dashboard |
 
 Every app has automated sync with prune and self-heal: a manual `kubectl`

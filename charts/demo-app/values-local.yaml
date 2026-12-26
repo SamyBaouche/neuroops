@@ -5,6 +5,6 @@ image:
   tag: local
   pullPolicy: Never
 
-# Set to true once monitoring/install.sh has installed Tempo.
+# Set to true once Tempo is installed (argocd/apps/tempo.yaml).
 tracing:
   enabled: false

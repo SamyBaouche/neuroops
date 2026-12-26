@@ -34,6 +34,7 @@ nav:
       - Cost: aws-costs.md
       - AI advisor: ai-advisor.md
       - AI evaluation: ai-eval.md
+      - AI evaluation, local model: ai-eval-ollama.md
   - Decisions:
       - adr/README.md
       - "0001 Public subnets and no NAT gateway for the demo cluster": adr/0001-public-subnets-no-nat.md
@@ -59,6 +60,7 @@ nav:
           - Image pull: runbooks/imagepull.md
           - Stuck rollout: runbooks/stuck-rollout.md
   - Contribute:
+      - Where to find what: code-map.md
       - Your first remediator: write-a-remediator.md
       - Roadmap: roadmap.md
       - Demo app: demo-app.md

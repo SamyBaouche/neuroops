@@ -1,3 +1,4 @@
+# Operator and CLI: lint, tests, chart, end-to-end test on kind.
 name: Operator CI
 
 on:

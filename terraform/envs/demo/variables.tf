@@ -1,6 +1,7 @@
 variable "aws_region" {
-  type    = string
-  default = "us-east-1"
+  description = "Region of every resource"
+  type        = string
+  default     = "us-east-1"
 }
 
 variable "kubernetes_version" {

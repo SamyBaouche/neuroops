@@ -1,6 +1,7 @@
 variable "aws_region" {
-  type    = string
-  default = "us-east-1"
+  description = "Region of every resource"
+  type        = string
+  default     = "us-east-1"
 }
 
 variable "budget_email" {
@@ -27,6 +28,7 @@ variable "kill_threshold_usd" {
 }
 
 variable "github_repository" {
-  type    = string
-  default = "SamyBaouche/neuroops"
+  description = "The only repository whose workflows may use the AWS roles"
+  type        = string
+  default     = "SamyBaouche/neuroops"
 }

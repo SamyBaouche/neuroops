@@ -1,3 +1,4 @@
+# Demo app: test, build, scan, push to ECR, then write the new tag for staging.
 name: NeuroOps CI/CD
 on:
   push:
