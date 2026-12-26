@@ -60,4 +60,9 @@ func reportCard(th Theme, headline string, rows [][2]string, segments []segment,
 	return strings.Join(th.box("Report", lines, cols, len(lines)+2), "\n") + "\n"
 }
 
-func seconds(d time.Duration) string { return fmt.Sprintf("%d s", int(d.Round(time.Second).Seconds())) }
+func seconds(d time.Duration) string {
+	if d > 0 && d < time.Second {
+		return "under 1 s"
+	}
+	return fmt.Sprintf("%d s", int(d.Round(time.Second).Seconds()))
+}

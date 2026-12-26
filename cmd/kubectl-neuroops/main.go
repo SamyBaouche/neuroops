@@ -235,6 +235,10 @@ func tuiCmd(o *options) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			// A live view of one empty namespace helps nobody: all of them, unless -n is given.
+			if !cmd.Flags().Changed("namespace") {
+				ns = ""
+			}
 			scope := ns
 			if scope == "" {
 				scope = "all namespaces"

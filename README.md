@@ -10,9 +10,10 @@
 A pod crashes at 3 AM. The alert says *what* is down. Someone still has to read the events, the logs and the last change, find
 the cause, and write the fix. NeuroOps does this part and stops there: **a human reviews and merges.**
 
-![The live view of kubectl neuroops: the list of incidents, and the AI diagnosis of the selected one with its confidence, the steps to fix it and the pull request](docs/images/cli-tui.svg)
+![Recording of the CLI on EKS: the commands, the checks, a broken readiness probe diagnosed by the AI and repaired, then the live view](docs/images/demo.gif)
 
-*`kubectl neuroops tui`, with sample data.*
+*Recorded on EKS by [a script](docs/demo.tape), with a test app. The 45 seconds Kubernetes takes to call a rollout stuck are cut. `demo` applies the fix
+itself; on a real app, NeuroOps opens a pull request, like [#132](https://github.com/SamyBaouche/neuroops/pull/132).*
 
 ## How it works
 
@@ -102,7 +103,11 @@ The names of the account and the repository are in the configuration: read [terr
 | --- | --- |
 | Injected failures detected | 4 of 4, in 3 to 48 s ([game day](docs/gameday/report-2026-12-24.md)) |
 | Recorded incidents diagnosed by the AI | 7 of 7, for 0.0008 USD each ([evaluation](docs/ai-eval.md)) |
+| Broken release repaired with NeuroOps | 129 s and 214 s, of which 24 s and 111 s until a human merged the pull request |
+| The same kind of failure repaired by hand | 256 s, with the commands to run given |
+| Requests lost during these repairs | 0 of 2914 |
 | Cluster created from nothing | 14 min 15 s |
+| Delivery | 45 deployments in 7 days, 2% failed, 29 min from the first commit to the deployment |
 
 How each number was obtained, and its limits: [docs/results.md](docs/results.md).
 
