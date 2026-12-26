@@ -1,0 +1,33 @@
+name: Install
+
+# Installs the published CLI like a user does, on the three systems.
+on:
+  pull_request:
+    paths: ["scripts/install.*", ".github/workflows/install.yml"]
+  workflow_dispatch:
+  schedule:
+    - cron: "17 11 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  script:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      NEUROOPS_BIN_DIR: ${{ github.workspace }}/bin
+    steps:
+      - uses: actions/checkout@v4
+      - if: runner.os != 'Windows'
+        run: ./scripts/install.sh
+      - if: runner.os == 'Windows'
+        shell: powershell
+        run: ./scripts/install.ps1
+      - shell: bash
+        run: |
+          ./bin/kubectl-neuroops --version
+          ./bin/kubectl-neuroops | grep doctor
