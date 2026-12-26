@@ -81,14 +81,55 @@ Both check the SHA-256 of the download, and [CI runs them](.github/workflows/ins
 kubectl krew install --manifest-url=https://github.com/SamyBaouche/neuroops/releases/latest/download/neuroops.yaml
 ```
 
-Then `kubectl neuroops doctor` checks the operator, and `kubectl neuroops demo` breaks a test app and repairs it.
+The operator does the work, inside the cluster. The CLI shows it, on your computer:
+
+| Command | What it does |
+| --- | --- |
+| `kubectl neuroops` | Lists every command |
+| `kubectl neuroops doctor` | Checks that the operator is ready |
+| `kubectl neuroops demo` | Breaks a test app, and repairs it |
+| `kubectl neuroops tui` | Live view. `o` opens the pull request of the selected incident |
+| `kubectl neuroops incidents -A`, then `explain <id>` | The list of failures, then the cause and the fix of one |
+
+There is no `fix` command on purpose: a repair made directly in the cluster would not be in Git, and Argo CD would undo it.
 
 ![The home screen of kubectl neuroops: the logo in blue, and every command](docs/images/cli-home.svg)
 
-### Get pull requests
+## Use it on your own app
 
-Set `policy.mode=pr`, the repository and the values file to edit. The GitHub token stays in a Secret:
-[chart values](charts/neuroops/values.yaml), [example policy](config/samples).
+Your app must be a Deployment, installed with a Helm chart, and deployed from GitHub by Argo CD or another GitOps tool.
+
+**Once: install the operator.** Say which repository and which values file it may edit, in `neuroops.yaml`:
+
+```yaml
+policy:
+  mode: pr                  # dry-run, the default, only explains
+  gitops:
+    repository: acme/infra
+    baseBranch: main
+    valuesPath: charts/shop/values.yaml
+    tokenSecretRef: { name: neuroops-github, key: token }
+```
+
+```bash
+helm install neuroops oci://ghcr.io/samybaouche/charts/neuroops -n neuroops-system --create-namespace -f neuroops.yaml
+
+# a GitHub token that may write contents and pull requests, on this repository only
+kubectl create secret generic neuroops-github -n neuroops-system --from-literal=token=<token>
+
+# the namespaces to watch
+kubectl label namespace shop neuroops.io/enabled=true
+```
+
+**The day a pod breaks**, you have nothing to run:
+
+1. NeuroOps sees the failure, finds the cause and opens a pull request.
+2. You get the notification of GitHub, and a Slack message if you turned it on.
+3. You read the cause and the change, in the pull request or in `kubectl neuroops tui`, and you merge.
+4. Argo CD deploys the fix.
+
+Several apps? Give each Deployment its own file with the annotation `neuroops.io/values-path`.
+All the settings, Slack and the AI included: [chart values](charts/neuroops/values.yaml), [AI advisor](docs/ai-advisor.md).
 
 ## On AWS
 
