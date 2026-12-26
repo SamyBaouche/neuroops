@@ -58,20 +58,11 @@ rules:
   - remediation.neuroops.io
   resources:
   - remediationpolicies
+  - servicelevelobjectives
   verbs:
-  - create
-  - delete
   - get
   - list
-  - patch
-  - update
   - watch
-- apiGroups:
-  - remediation.neuroops.io
-  resources:
-  - remediationpolicies/finalizers
-  verbs:
-  - update
 - apiGroups:
   - remediation.neuroops.io
   resources:
@@ -81,14 +72,6 @@ rules:
   - get
   - patch
   - update
-- apiGroups:
-  - remediation.neuroops.io
-  resources:
-  - servicelevelobjectives
-  verbs:
-  - get
-  - list
-  - watch
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
