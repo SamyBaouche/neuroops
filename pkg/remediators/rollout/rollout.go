@@ -80,6 +80,14 @@ func Stuck(d *appsv1.Deployment) (bool, string) {
 	return false, ""
 }
 
+// aboutAnother reports whether a deadline message names another ReplicaSet than
+// the current one. Going back to a ReplicaSet that already exists keeps the old
+// condition until its pods progress: the version that just replaced the broken
+// one is not stuck.
+func aboutAnother(message, current string) bool {
+	return strings.HasPrefix(message, `ReplicaSet "`) && !strings.HasPrefix(message, `ReplicaSet "`+current+`"`)
+}
+
 // Detect reports a pod of a Deployment whose rollout is stuck. The finding
 // carries the two ReplicaSet templates so Plan can diff them.
 func (r *Remediator) Detect(ctx context.Context, obj client.Object) (*remediator.Finding, error) {
@@ -103,6 +111,9 @@ func (r *Remediator) Detect(ctx context.Context, obj client.Object) (*remediator
 	current, previous, err := r.lastTwoRevisions(ctx, &d)
 	if err != nil {
 		return nil, err
+	}
+	if current != nil && aboutAnother(message, current.Name) {
+		return nil, nil
 	}
 	evidence := map[string]string{
 		evidenceMessage: message,

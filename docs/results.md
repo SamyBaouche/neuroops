@@ -38,6 +38,8 @@ The cluster found what the tests did not:
 | Game day | Incidents of deleted workloads stayed open; staging and prod shared one dashboard |
 | `kubectl neuroops demo` | During a stuck rollout, NeuroOps could read the old healthy pod, and drop the AI's fix as "no change" |
 | First sync | A pod limit of 8 per node, and policies in a format Kyverno no longer runs |
+| Repair time, second failure | Seconds after a merge, NeuroOps still read the old "stuck" status: it opened an empty pull request, then handed it out again for the next failure |
+| Repair time, third failure | Going back to a previous version keeps the old status longer: the AI proposed to undo the fix that had just been merged. Nobody merged it |
 
 ## Cost and time
 
@@ -49,5 +51,14 @@ The cluster found what the tests did not:
 
 ## Repair time
 
-Not measured yet. `make mttr-manual` and `make mttr-neuroops` break staging and time the whole repair, with and without
-NeuroOps ([method](gameday/README.md#measuring-the-repair-time)).
+A bad readiness probe reaches Git and staging, on EKS, on 2026-12-25. The clock starts when the bad version is live
+([method](gameday/README.md#measuring-the-repair-time)).
+
+| | Pull request opened | Merged | Repaired |
+| --- | --- | --- | --- |
+| With NeuroOps, `make mttr-neuroops` | 99 s | 123 s | **129 s** |
+
+90 of the first 99 seconds are the progress deadline of the Deployment: Kubernetes does not call the rollout stuck before.
+The human part, reading a one-line pull request and merging it, took 24 s, by someone who was waiting for it.
+All 642 requests sent during the run got a 200, because the old pod keeps serving: the rolling update protects the users, NeuroOps
+shortens the time spent on a broken release.
