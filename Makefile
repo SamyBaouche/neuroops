@@ -26,17 +26,7 @@ all: build
 
 ##@ General
 
-# The help target prints out all targets with their descriptions organized
-# beneath their categories. The categories are represented by '##@' and the
-# target descriptions by '##'. The awk command is responsible for reading the
-# entire set of makefiles included in this invocation, looking for lines of the
-# file as xyz: ## something, and then pretty-format the target and help. Then,
-# if there's a line with ##@ something, that gets pretty-printed as a category.
-# More info on the usage of ANSI control characters for terminal formatting:
-# https://en.wikipedia.org/wiki/ANSI_escape_code#SGR_parameters
-# More info on the awk command:
-# http://linuxcommand.org/lc3_adv_awk.php
-
+# Prints every target with its "##" comment, grouped by "##@" section.
 .PHONY: help
 help: ## Display this help.
 	@awk 'BEGIN {FS = ":.*##"; printf "\nUsage:\n  make \033[36m<target>\033[0m\n"} /^[a-zA-Z_0-9-]+:.*?##/ { printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2 } /^##@/ { printf "\n\033[1m%s\033[0m\n", substr($$0, 5) } ' $(MAKEFILE_LIST)
@@ -63,7 +53,6 @@ vet: ## Run go vet against code.
 test: manifests generate fmt vet setup-envtest ## Run tests.
 	KUBEBUILDER_ASSETS="$(shell "$(ENVTEST)" use $(ENVTEST_K8S_VERSION) --bin-dir "$(LOCALBIN)" -p path)" go test $$(go list ./... | grep -v /e2e) -coverprofile cover.out
 
-# TODO(user): To use a different vendor for e2e tests, modify the setup under 'tests/e2e'.
 # The default setup assumes Kind is pre-installed and builds/loads the Manager Docker image locally.
 # kubectl kuberc is disabled by default for test isolation; enable with:
 # - KUBECTL_KUBERC=true
@@ -209,6 +198,8 @@ local-gitops: ## Minikube with Argo CD: sync the monitoring stack and the demo a
 		-f argocd/apps/tempo.yaml -f argocd/apps/alloy.yaml -f argocd/apps/demo-app-staging.yaml
 	@echo "Slack webhook on minikube: kubectl create secret generic slack-webhook -n neuroops-staging --from-literal=url=..."
 
+##@ Release
+
 .PHONY: release
 release: ## Tag and push a release: make release VERSION=v0.9.0 (release.yml builds, signs and publishes).
 	@test -n "$(VERSION)" || { echo "usage: make release VERSION=v0.9.0"; exit 1; }
@@ -219,6 +210,8 @@ release: ## Tag and push a release: make release VERSION=v0.9.0 (release.yml bui
 		echo "tagging $$(git log -1 --format='%h %s' $$commit)" && \
 		git tag -a "$(VERSION)" "$$commit" -m "NeuroOps $(VERSION)"
 	git push origin "$(VERSION)"
+
+##@ Measure and demo
 
 .PHONY: dora-run
 dora-run: ## Run the DORA exporter locally on :9101 (GITHUB_TOKEN optional, raises the API rate limit).
@@ -284,6 +277,8 @@ demo-video: cli ## Record the CLI on the demo cluster: docs/images/demo.gif and 
 .PHONY: karpenter-demo
 karpenter-demo: ## Ask for more CPU than the nodes have, and time Karpenter adding then removing a Spot node (about 5 min).
 	@./scripts/karpenter-demo.sh
+
+##@ Operate the cluster
 
 .PHONY: promote
 promote: ## Promote what staging runs to prod (asks for approval in GitHub, then opens the PR). TAG=<sha> to pick one.
@@ -368,23 +363,6 @@ docker-build: ## Build docker image with the manager.
 .PHONY: docker-push
 docker-push: ## Push docker image with the manager.
 	$(CONTAINER_TOOL) push ${IMG}
-
-# PLATFORMS defines the target platforms for the manager image be built to provide support to multiple
-# architectures. (i.e. make docker-buildx IMG=myregistry/mypoperator:0.0.1). To use this option you need to:
-# - be able to use docker buildx. More info: https://docs.docker.com/build/buildx/
-# - have enabled BuildKit. More info: https://docs.docker.com/develop/develop-images/build_enhancements/
-# - be able to push the image to your registry (i.e. if you do not set a valid value via IMG=<myregistry/image:<tag>> then the export will fail)
-# To adequately provide solutions that are compatible with multiple platforms, you should consider using this option.
-PLATFORMS ?= linux/arm64,linux/amd64,linux/s390x,linux/ppc64le
-.PHONY: docker-buildx
-docker-buildx: ## Build and push docker image for the manager for cross-platform support
-	# copy existing Dockerfile and insert --platform=${BUILDPLATFORM} into Dockerfile.cross, and preserve the original Dockerfile
-	sed -e '1 s/\(^FROM\)/FROM --platform=\$$\{BUILDPLATFORM\}/; t' -e ' 1,// s//FROM --platform=\$$\{BUILDPLATFORM\}/' Dockerfile > Dockerfile.cross
-	- $(CONTAINER_TOOL) buildx create --name neuroops-builder
-	$(CONTAINER_TOOL) buildx use neuroops-builder
-	- $(CONTAINER_TOOL) buildx build --push --platform=$(PLATFORMS) $(if $(BASE_IMAGE),--build-arg BASE_IMAGE=$(BASE_IMAGE)) --tag ${IMG} -f Dockerfile.cross .
-	- $(CONTAINER_TOOL) buildx rm neuroops-builder
-	rm Dockerfile.cross
 
 .PHONY: build-installer
 build-installer: manifests generate kustomize ## Generate a consolidated YAML with CRDs and deployment.

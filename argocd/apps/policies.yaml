@@ -1,3 +1,4 @@
+# Rules: only images signed by this repository may run.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

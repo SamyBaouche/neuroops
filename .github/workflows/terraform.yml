@@ -1,3 +1,4 @@
+# Terraform: format, validate, and a plan with a read-only role.
 name: Terraform
 
 on:

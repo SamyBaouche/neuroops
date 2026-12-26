@@ -1,3 +1,4 @@
+# Logs: collects them on every node and sends them to Loki.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

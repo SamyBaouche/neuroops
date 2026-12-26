@@ -1,3 +1,4 @@
+# DORA metrics of this repository, with their dashboard.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

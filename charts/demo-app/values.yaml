@@ -57,7 +57,7 @@ hpa:
   minReplicas: 2
   maxReplicas: 5
   targetCPUUtilizationPercentage: 50
-# OpenTelemetry traces, exported over OTLP/gRPC to Tempo (monitoring/install.sh).
+# OpenTelemetry traces, exported over OTLP/gRPC to Tempo (argocd/apps/tempo.yaml).
 tracing:
   enabled: true
   otlpEndpoint: http://tempo.monitoring.svc.cluster.local:4317

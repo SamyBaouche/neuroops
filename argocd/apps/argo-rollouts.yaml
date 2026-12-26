@@ -1,3 +1,4 @@
+# Canary releases of the prod demo app.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

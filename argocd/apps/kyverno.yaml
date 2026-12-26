@@ -1,3 +1,4 @@
+# Engine that checks every pod at admission. The rules are in policies.yaml.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
