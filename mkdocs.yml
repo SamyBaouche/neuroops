@@ -14,6 +14,7 @@ hooks: [docs/hooks.py]
 exclude_docs: |
   hooks.py
   architecture/diagram.py
+  releases/
 markdown_extensions:
   - attr_list
   - tables

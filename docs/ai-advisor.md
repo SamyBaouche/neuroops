@@ -73,6 +73,10 @@ ollama pull qwen2.5:7b     # about 5 GB, once
 make eval-ollama           # report in docs/ai-eval-ollama.md. Another model: OLLAMA_MODEL=...
 ```
 
+Result with this model: 4/7 ([report](ai-eval-ollama.md)). It obeyed the prompt injection, and the memory cap is what
+refuses its answer ([details](results.md#the-same-incidents-on-a-local-model)). With a small local model, keep the policy in
+`dry-run`, or evaluate a larger one first.
+
 Metrics: `neuroops_ai_requests_total`, `neuroops_ai_tokens_total`,
 `neuroops_ai_cost_usd_total`, `neuroops_ai_duration_seconds`, `neuroops_ai_changes_total`.
 They are on the NeuroOps operator dashboard in Grafana.

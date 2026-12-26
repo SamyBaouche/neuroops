@@ -143,6 +143,7 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           pattern: sbom-*
@@ -153,7 +154,11 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           version=${GITHUB_REF_NAME#v}
-          cat > notes.md <<NOTES
+          # Hand-written notes of a major release, when there are some.
+          if [ -f "docs/releases/$GITHUB_REF_NAME.md" ]; then
+            { cat "docs/releases/$GITHUB_REF_NAME.md"; echo; } > notes.md
+          fi
+          cat >> notes.md <<NOTES
           ## Install
 
           \`\`\`bash

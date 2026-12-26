@@ -40,8 +40,8 @@ on-demand (1.006 USD) pays for about **1,300 incidents** on Bedrock. A GPU node 
 - The model can change or be retired by AWS. `make eval` is run before changing it.
 - A `us.` inference profile can route a request to several US regions. A company with a
   data residency rule would use a single-region model, or Ollama.
-- The Ollama backend is covered by unit tests with a fake server. Its answers have not been
-  evaluated with a real model yet (issue #30).
+- The Ollama backend was evaluated with `qwen2.5:7b`: 4 of 7, against 7 of 7 for Nova 2 Lite, and it obeyed a prompt
+  injection ([results](../results.md#the-same-incidents-on-a-local-model)). A small local model needs a stricter policy.
 
 ## When this choice would be wrong
 
