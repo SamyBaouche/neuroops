@@ -2,7 +2,7 @@
 # CI writes image.tag here on every merge to main: staging always runs the
 # latest build. NeuroOps watches this namespace and may open PRs on this file.
 image:
-  tag: 80dad453b3b0b80dff701cffa255dc9db20206a2
+  tag: d41cf09a1575fde89c24abe0196022dc9f70d4cb
 # EKS nodes pull from ECR with their IAM role.
 imagePullSecrets: []
 # Starts in a few seconds: call a rollout stuck after 90 s instead of 10 min.
