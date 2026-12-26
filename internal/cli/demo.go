@@ -32,6 +32,8 @@ const (
 	DemoImage = "public.ecr.aws/nginx/nginx:1.29-alpine"
 	demoPath  = "/"
 	demoPort  = 80
+	// demoDeadline is when Kubernetes calls the rollout stuck.
+	demoDeadline = 45 * time.Second
 )
 
 // Demo breaks an app in its own namespace, shows what NeuroOps finds, then applies
@@ -43,6 +45,8 @@ type Demo struct {
 	Keep   bool
 	// Report is the file that receives the final report in Markdown, if any.
 	Report string
+	// Pause is the time left to read the diagnosis before the report.
+	Pause time.Duration
 }
 
 // Run plays the demo from the healthy app to the recovery.
@@ -137,31 +141,35 @@ func (r demoResult) rows() [][2]string {
 	}
 }
 
-func seconds(d time.Duration) string { return fmt.Sprintf("%d s", int(d.Round(time.Second).Seconds())) }
-
 // report prints the summary of the run, and keeps it in a file when asked.
 func (d Demo) report(r demoResult) error {
 	th := d.Steps.Theme
-	var b, md strings.Builder
-	b.WriteString("\n" + th.accent("Report") + "\n")
+	headline := th.yellow("● Explained in " + seconds(r.Answered) + ", no fix proposed")
+	segments := []segment{
+		{"Kubernetes waits", min(r.Answered, demoDeadline), th.dim},
+		{"NeuroOps explains", max(r.Answered-demoDeadline, 0), th.accent},
+	}
+	if r.Fix != "" {
+		headline = th.green("✔ Recovered in " + seconds(r.Recovered))
+		segments = append(segments, segment{"fix and restart", r.Recovered - r.Answered, th.green})
+	}
+
+	rows := r.rows()
+	var md strings.Builder
 	fmt.Fprintf(&md, "# NeuroOps demo, %s\n\n| | |\n| --- | --- |\n", r.At.UTC().Format("2006-01-02 15:04 UTC"))
-	for _, row := range r.rows() {
-		for i, line := range wrap(row[1], 80) {
-			name := ""
-			if i == 0 {
-				name = th.dim(row[0])
-			}
-			b.WriteString("  " + pad(name, 14) + line + "\n")
-		}
+	for _, row := range rows {
 		fmt.Fprintf(&md, "| %s | %s |\n", row[0], strings.ReplaceAll(row[1], "|", "\\|"))
 	}
+	b := "\n" + reportCard(th, headline, rows, segments, reportCols)
 	if d.Report != "" {
 		if err := os.WriteFile(d.Report, []byte(md.String()), 0o644); err != nil {
 			return err
 		}
-		b.WriteString("  " + th.dim("Saved in "+d.Report) + "\n")
+		b += "  " + th.dim("Saved in "+d.Report) + "\n"
 	}
-	_, err := fmt.Fprint(d.Steps.W, b.String())
+	// The diagnosis is above: leave time to read it. Everything is measured already.
+	time.Sleep(d.Pause)
+	_, err := fmt.Fprint(d.Steps.W, b)
 	return err
 }
 
@@ -207,7 +215,7 @@ func demoDeployment(image string) *appsv1.Deployment {
 		ObjectMeta: metav1.ObjectMeta{Name: demoApp, Namespace: demoNamespace},
 		Spec: appsv1.DeploymentSpec{
 			Replicas:                new(int32(1)),
-			ProgressDeadlineSeconds: new(int32(45)),
+			ProgressDeadlineSeconds: new(int32(demoDeadline / time.Second)),
 			Selector:                &metav1.LabelSelector{MatchLabels: labels},
 			Template: corev1.PodTemplateSpec{
 				ObjectMeta: metav1.ObjectMeta{Labels: labels},

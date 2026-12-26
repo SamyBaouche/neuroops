@@ -232,7 +232,7 @@ func (s *Screen) header(cols int, now time.Time) []string {
 
 func (s *Screen) body(cols, rows int, now time.Time) []string {
 	if s.policies {
-		return s.box(namePolicies, s.policyRows(now), cols, rows)
+		return s.Theme.box(namePolicies, s.policyRows(now), cols, rows)
 	}
 	incidents := s.visible()
 	if len(incidents) == 0 {
@@ -240,7 +240,7 @@ func (s *Screen) body(cols, rows int, now time.Time) []string {
 		if s.filter != "" {
 			text = "Nothing matches /" + s.filter
 		}
-		return s.box("Incidents", []string{"", "  " + s.Theme.dim(text)}, cols, rows)
+		return s.Theme.box("Incidents", []string{"", "  " + s.Theme.dim(text)}, cols, rows)
 	}
 	inc := incidents[s.index(incidents)]
 	title := "Details"
@@ -248,8 +248,8 @@ func (s *Screen) body(cols, rows int, now time.Time) []string {
 	if cols >= sideBySide {
 		left := min(cols*2/5, 64)
 		right := cols - left
-		list := s.box(s.listTitle(incidents), s.listRows(incidents, left-4, rows-2, now), left, rows)
-		detail := s.box(title, s.detailRows(inc, right-4, rows-2, now), right, rows)
+		list := s.Theme.box(s.listTitle(incidents), s.listRows(incidents, left-4, rows-2, now), left, rows)
+		detail := s.Theme.box(title, s.detailRows(inc, right-4, rows-2, now), right, rows)
 		out := make([]string, rows)
 		for i := range out {
 			out[i] = list[i] + detail[i]
@@ -258,8 +258,8 @@ func (s *Screen) body(cols, rows int, now time.Time) []string {
 	}
 	top := min(len(incidents)+2, rows/3)
 	return slices.Concat(
-		s.box(s.listTitle(incidents), s.listRows(incidents, cols-4, top-2, now), cols, top),
-		s.box(title, s.detailRows(inc, cols-4, rows-top-2, now), cols, rows-top))
+		s.Theme.box(s.listTitle(incidents), s.listRows(incidents, cols-4, top-2, now), cols, top),
+		s.Theme.box(title, s.detailRows(inc, cols-4, rows-top-2, now), cols, rows-top))
 }
 
 func (s *Screen) listTitle(incidents []Incident) string {
@@ -321,18 +321,17 @@ func (s *Screen) footer(cols int) string {
 }
 
 // box draws a frame of cols x rows around lines.
-func (s *Screen) box(title string, lines []string, cols, rows int) []string {
-	th := s.Theme
+func (t Theme) box(title string, lines []string, cols, rows int) []string {
 	inner := cols - 4
-	out := []string{th.dim("╭─ ") + th.bold(title) + th.dim(" "+strings.Repeat("─", max(cols-5-width(title), 0))+"╮")}
+	out := []string{t.dim("╭─ ") + t.bold(title) + t.dim(" "+strings.Repeat("─", max(cols-5-width(title), 0))+"╮")}
 	for i := range rows - 2 {
 		line := ""
 		if i < len(lines) {
 			line = lines[i]
 		}
-		out = append(out, th.dim("│")+" "+pad(line, inner)+" "+th.dim("│"))
+		out = append(out, t.dim("│")+" "+pad(line, inner)+" "+t.dim("│"))
 	}
-	return append(out, th.dim("╰"+strings.Repeat("─", cols-2)+"╯"))
+	return append(out, t.dim("╰"+strings.Repeat("─", cols-2)+"╯"))
 }
 
 // fit returns exactly rows lines of cols columns.
