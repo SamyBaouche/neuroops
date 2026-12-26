@@ -8,10 +8,10 @@ Require kubectl
 Set Shell bash
 Set Width 1600
 Set Height 1080
-Set FontSize 18
+Set FontSize 22
 Set FontFamily "Menlo"
-Set Padding 28
-Set Margin 36
+Set Padding 24
+Set Margin 30
 Set MarginFill "#0b3a6f"
 Set BorderRadius 14
 Set WindowBar Colorful
@@ -23,7 +23,7 @@ Set Theme { "name": "NeuroOps", "black": "#1b2636", "red": "#ff6b6b", "green": "
 Hide
 Type "clear"
 Enter
-Sleep 500ms
+Sleep 400ms
 Show
 
 # 1. The logo, and every command.
@@ -33,13 +33,25 @@ Enter
 Sleep 4500ms
 
 # 2. Is everything ready?
-Type "clear && kubectl neuroops doctor"
+Hide
+Type "clear"
+Enter
+Sleep 400ms
+Show
+Type "kubectl neuroops doctor"
+Sleep 300ms
 Enter
 Wait+Screen@60s /AI advisor/
 Sleep 3s
 
 # 3. Break an app, find the cause, fix it.
-Type "clear && kubectl neuroops demo --keep --pause 7s"
+Hide
+Type "clear"
+Enter
+Sleep 400ms
+Show
+Type "kubectl neuroops demo --keep --pause 7s"
+Sleep 300ms
 Enter
 Wait+Screen@3m /A bad change is deployed/
 Sleep 4s
@@ -50,16 +62,19 @@ Wait+Screen@3m /(Recovered in|no fix proposed)/
 Sleep 8s
 
 # 4. The same incident in the live view.
-Type "clear && kubectl neuroops tui"
+Hide
+Type "clear"
 Enter
-Sleep 6s
-Down
-Sleep 2500ms
-Up
-Sleep 2s
+Sleep 400ms
+Show
+Type "kubectl neuroops tui"
+Sleep 300ms
+Enter
+Wait+Screen@60s /AI diagnosis/
+Sleep 8s
 Tab
-Sleep 3s
+Sleep 4s
 Tab
-Sleep 3s
+Sleep 4s
 Type "q"
 Sleep 1s

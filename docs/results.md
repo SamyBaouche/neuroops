@@ -51,14 +51,34 @@ The cluster found what the tests did not:
 
 ## Repair time
 
-A bad readiness probe reaches Git and staging, on EKS, on 2026-12-25. The clock starts when the bad version is live
-([method](gameday/README.md#measuring-the-repair-time)).
+A bad change reaches Git and staging, on EKS, on 2026-12-25. The clock starts when the bad version is live
+([method](gameday/README.md#measuring-the-repair-time), [raw data](https://github.com/SamyBaouche/neuroops/blob/main/docs/results/mttr-runs.csv)).
 
-| | Pull request opened | Merged | Repaired |
-| --- | --- | --- | --- |
-| With NeuroOps, `make mttr-neuroops` | 99 s | 123 s | **129 s** |
+| Failure | Who | Pull request opened | Fix merged | Repaired | Requests served |
+| --- | --- | --- | --- | --- | --- |
+| Image tag that does not exist | By hand | | 251 s | 256 s | 1254 of 1254 |
+| Image tag that does not exist | NeuroOps | 97 s | 208 s | **214 s** | 1018 of 1018 |
+| Wrong readiness probe | NeuroOps | 99 s | 123 s | **129 s** | 642 of 642 |
 
-90 of the first 99 seconds are the progress deadline of the Deployment: Kubernetes does not call the rollout stuck before.
-The human part, reading a one-line pull request and merging it, took 24 s, by someone who was waiting for it.
-All 642 requests sent during the run got a 200, because the old pod keeps serving: the rolling update protects the users, NeuroOps
-shortens the time spent on a broken release.
+What these numbers say, and what they do not:
+
+- NeuroOps answers 7 to 9 seconds after Kubernetes calls the rollout stuck, which takes 90 s here. A person can start before.
+- Then it waits for a human: 24 s for someone who was watching, 111 s in the other run. The human reads one line instead of
+  looking for the cause.
+- By hand, the author knew the two possible failures and got the commands to run during the test. A real on-call engineer would first
+  have to be paged, so 256 s is optimistic.
+- One run each. A rehearsal, where the pull request waited half an hour, is in the raw data and not in the table.
+- No request was lost in any run: the rolling update keeps the old pod. NeuroOps shortens the time spent on a broken release.
+
+## Delivery
+
+The DORA metrics of this repository over 7 days, on 2026-12-26, computed by [its own exporter](delivery.md#dora-metrics).
+
+| Metric | Value |
+| --- | --- |
+| Deployments | 45, or 6.4 per day |
+| Lead time for changes, median | 29 min |
+| Change failure rate | 2% (1 of 46) |
+| Time to restore, median | 9 min |
+
+One person working full days on it: a team with reviews would have a longer lead time.

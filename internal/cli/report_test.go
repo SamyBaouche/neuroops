@@ -11,15 +11,16 @@ func TestReportCard(t *testing.T) {
 	segments := []segment{
 		{"Kubernetes waits", 45 * time.Second, th.dim},
 		{"NeuroOps", time.Second, th.accent},
-		{"fix", time.Second, th.green},
+		{"fix", 200 * time.Millisecond, th.green},
 	}
-	card := reportCard(th, "Recovered in 47 s", [][2]string{{"Cause found", strings.Repeat("a long cause ", 12)}}, segments, 80)
+	rows := [][2]string{{"Cause found", strings.Repeat("a long cause ", 12)}}
+	card := reportCard(th, "Recovered in 47 s", rows, segments, 80)
 	for line := range strings.Lines(card) {
 		if n := width(strings.TrimSuffix(line, "\n")); n != 80 {
 			t.Errorf("%d columns: %q", n, plain(line))
 		}
 	}
-	for _, want := range []string{"Recovered in 47 s", "Cause found", "Kubernetes waits 45 s", "NeuroOps 1 s", "fix 1 s"} {
+	for _, want := range []string{"Recovered in 47 s", "Cause found", "Kubernetes waits 45 s", "NeuroOps 1 s", "fix under 1 s"} {
 		if !strings.Contains(plain(card), want) {
 			t.Errorf("missing %q in\n%s", want, plain(card))
 		}

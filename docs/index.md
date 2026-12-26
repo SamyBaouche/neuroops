@@ -3,7 +3,7 @@
 **A Kubernetes operator that finds why a workload broke, explains it, and opens the pull request that fixes it.** A human
 reviews and merges.
 
-![The live view of kubectl neuroops, with sample data](images/cli-tui.svg)
+![Recording of the CLI on EKS: a broken readiness probe diagnosed by the AI and repaired](images/demo.gif)
 
 [Try it in 5 minutes](https://github.com/SamyBaouche/neuroops#try-it-in-5-minutes-for-free){ .md-button .md-button--primary }
 [Source code](https://github.com/SamyBaouche/neuroops){ .md-button }
