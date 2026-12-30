@@ -21,7 +21,7 @@ jobs:
     env:
       NEUROOPS_BIN_DIR: ${{ github.workspace }}/bin
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - if: runner.os != 'Windows'
         run: ./scripts/install.sh
       - if: runner.os == 'Windows'
