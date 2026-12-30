@@ -113,6 +113,9 @@ jobs:
             --set externalSecrets.enabled=true \
             --api-versions monitoring.coreos.com/v1/ServiceMonitor \
             --api-versions external-secrets.io/v1/ExternalSecret > /dev/null
+          helm template neuroops charts/neuroops -n neuroops-system --set ai.enabled=true --set ai.provider=openai \
+            --set ai.openaiURL=http://llm.llm.svc:8000 --set ai.openaiKeySecret.name=llm --set ai.coldStartSeconds=900 |
+            grep -A3 NEUROOPS_AI_OPENAI
       - name: Install on a fresh kind cluster
         run: |
           go install sigs.k8s.io/kind@latest

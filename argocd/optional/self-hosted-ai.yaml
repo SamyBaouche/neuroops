@@ -1,0 +1,89 @@
+# The AI model inside the cluster, on a GPU that is only on when an incident needs
+# it. Not in argocd/apps: installed by make gpu-on, removed by make gpu-off.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: keda
+  namespace: argocd
+  finalizers: [resources-finalizer.argocd.argoproj.io]
+spec:
+  project: default
+  source:
+    repoURL: https://kedacore.github.io/charts
+    chart: keda
+    targetRevision: 2.21.2
+    helm:
+      valuesObject:
+        resources:
+          operator:
+            requests: { cpu: 20m, memory: 100Mi }
+            limits: { memory: 512Mi }
+          metricServer:
+            requests: { cpu: 20m, memory: 100Mi }
+            limits: { memory: 512Mi }
+          webhooks:
+            requests: { cpu: 10m, memory: 50Mi }
+            limits: { memory: 256Mi }
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: keda
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    retry:
+      limit: 10
+      backoff: { duration: 30s, factor: 2, maxDuration: 3m }
+    syncOptions: [CreateNamespace=true, ServerSideApply=true]
+---
+# Tells Kubernetes how many GPUs a node has. Runs only on GPU nodes.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: nvidia-device-plugin
+  namespace: argocd
+  finalizers: [resources-finalizer.argocd.argoproj.io]
+spec:
+  project: default
+  source:
+    repoURL: https://nvidia.github.io/k8s-device-plugin
+    chart: nvidia-device-plugin
+    targetRevision: 0.20.1
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: nvidia
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    retry:
+      limit: 10
+      backoff: { duration: 30s, factor: 2, maxDuration: 3m }
+    syncOptions: [CreateNamespace=true]
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: self-hosted-ai
+  namespace: argocd
+  finalizers: [resources-finalizer.argocd.argoproj.io]
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/SamyBaouche/neuroops.git
+    targetRevision: main
+    path: argocd/platform/self-hosted-ai
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: llm
+  # KEDA decides the number of replicas, not Git.
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      jsonPointers: [/spec/replicas]
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    # The ScaledObject needs the CRDs of KEDA, installed at the same time.
+    retry:
+      limit: 10
+      backoff: { duration: 30s, factor: 2, maxDuration: 3m }
+    syncOptions:
+      - CreateNamespace=true
+      - RespectIgnoreDifferences=true
+      - SkipDryRunOnMissingResource=true

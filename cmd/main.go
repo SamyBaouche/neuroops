@@ -244,6 +244,8 @@ func main() {
 			os.Exit(1)
 		}
 		podWatcher.Advisor = advisor
+		podWatcher.ModelColdStart = advisor.ColdStart
+		controller.RegisterWaiting(podWatcher.WaitingForModel)
 		podWatcher.Logs = controller.PodLogs{Client: clientset}
 		setupLog.Info("AI advisor enabled", "provider", os.Getenv("NEUROOPS_AI_PROVIDER"),
 			"model", os.Getenv("NEUROOPS_AI_MODEL"), "monthlyBudgetUSD", advisor.MonthlyBudgetUSD)

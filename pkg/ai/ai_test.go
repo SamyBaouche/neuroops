@@ -195,7 +195,61 @@ func TestOllama(t *testing.T) {
 	}
 }
 
-// Both backends must behave the same: the advisor does not know which one answers.
+// A model that is off, or loading, is not a failure: the incident can wait for it.
+func TestOpenAIStarting(t *testing.T) {
+	status := http.StatusServiceUnavailable
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(status) }))
+	call := func(url string) error {
+		_, _, err := (&OpenAI{URL: url, Model: "m"}).Complete(context.Background(), "s", "u")
+		return err
+	}
+	if err := call(srv.URL); !errors.Is(err, ErrModelStarting) {
+		t.Errorf("503: %v", err)
+	}
+	status = http.StatusNotFound
+	if err := call(srv.URL); err == nil || errors.Is(err, ErrModelStarting) {
+		t.Errorf("404 is a wrong model name, not a start: %v", err)
+	}
+	srv.Close()
+	if err := call(srv.URL); !errors.Is(err, ErrModelStarting) {
+		t.Errorf("connection refused: %v", err)
+	}
+	if err := call("http://nowhere.invalid"); err == nil || errors.Is(err, ErrModelStarting) {
+		t.Errorf("an unknown host is a mistake, not a start: %v", err)
+	}
+}
+
+func TestOpenAIRequest(t *testing.T) {
+	var sent struct {
+		ResponseFormat struct {
+			Type       string `json:"type"`
+			JSONSchema struct {
+				Schema struct {
+					Required []string `json:"required"`
+				} `json:"schema"`
+			} `json:"json_schema"`
+		} `json:"response_format"`
+	}
+	path, key := "", ""
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path, key = r.URL.Path, r.Header.Get("Authorization")
+		_ = json.NewDecoder(r.Body).Decode(&sent)
+		_, _ = w.Write([]byte(`{"choices":[]}`))
+	}))
+	defer srv.Close()
+	_, _, err := (&OpenAI{URL: srv.URL + "/", Model: "m", Key: "k"}).Complete(context.Background(), "s", "u")
+	if err == nil {
+		t.Error("want an error for an answer without choices")
+	}
+	if path != "/v1/chat/completions" || key != "Bearer k" {
+		t.Errorf("path = %q, authorization = %q", path, key)
+	}
+	if f := sent.ResponseFormat; f.Type != "json_schema" || len(f.JSONSchema.Schema.Required) != 6 {
+		t.Errorf("response_format = %+v", f)
+	}
+}
+
+// Every backend must behave the same: the advisor does not know which one answers.
 func TestBackendsBehaveTheSame(t *testing.T) {
 	answer, _ := json.Marshal(goodAnswer)
 	creds := func(context.Context) (awsauth.Credentials, error) {
@@ -215,6 +269,11 @@ func TestBackendsBehaveTheSame(t *testing.T) {
 		"ollama": {
 			reply: `{"message":{"content":` + string(answer) + `},"prompt_eval_count":9,"eval_count":3}`,
 			build: func(url string) Backend { return &Ollama{URL: url, Model: "m", MaxTokens: 10} },
+		},
+		"openai": {
+			reply: `{"choices":[{"message":{"content":` + string(answer) +
+				`}}],"usage":{"prompt_tokens":9,"completion_tokens":3}}`,
+			build: func(url string) Backend { return &OpenAI{URL: url, Model: "m", MaxTokens: 10} },
 		},
 	}
 	for name, b := range backends {
@@ -270,6 +329,15 @@ func TestFromEnv(t *testing.T) {
 		t.Error("want an error for a bad number")
 	}
 	t.Setenv("NEUROOPS_AI_MONTHLY_USD", "")
+	t.Setenv("NEUROOPS_AI_PROVIDER", "openai")
+	if _, err := FromEnv(); err == nil {
+		t.Error("want an error without a URL")
+	}
+	t.Setenv("NEUROOPS_AI_OPENAI_URL", "http://llm")
+	t.Setenv("NEUROOPS_AI_COLD_START_SECONDS", "900")
+	if a, err := FromEnv(); err != nil || a.ColdStart != 15*time.Minute {
+		t.Errorf("got %+v %v", a, err)
+	}
 	t.Setenv("NEUROOPS_AI_PROVIDER", "crystal-ball")
 	if _, err := FromEnv(); err == nil {
 		t.Error("want an error for an unknown provider")

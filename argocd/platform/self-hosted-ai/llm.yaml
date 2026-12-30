@@ -1,0 +1,83 @@
+# vLLM, with the OpenAI API. No replica in Git: scaling.yaml starts it.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llm
+  labels: { app.kubernetes.io/name: llm }
+spec:
+  replicas: 0
+  # Two pods at once would need two GPUs.
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app.kubernetes.io/name: llm }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: llm }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      nodeSelector: { karpenter.sh/nodepool: gpu }
+      tolerations:
+        - { key: nvidia.com/gpu, operator: Exists, effect: NoSchedule }
+      containers:
+        - name: vllm
+          image: vllm/vllm-openai:v0.35.0
+          command: [vllm, serve]
+          args:
+            # Apache 2.0, about 10 GB, quantized to fit in 24 GB with its context.
+            - Qwen/Qwen2.5-14B-Instruct-AWQ
+            - --served-model-name=neuroops
+            - --max-model-len=16384
+            - --gpu-memory-utilization=0.90
+            - --max-num-seqs=16
+          env:
+            - { name: HF_HOME, value: /models }
+          ports:
+            - { name: http, containerPort: 8000 }
+          # Downloading and loading the model takes minutes. Without this probe,
+          # the liveness probe would kill the server before it is ready.
+          startupProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 5
+            failureThreshold: 240
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests: { cpu: "2", memory: 10Gi }
+            limits: { nvidia.com/gpu: 1 }
+          securityContext:
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - { name: models, mountPath: /models }
+            - { name: shm, mountPath: /dev/shm }
+      volumes:
+        - name: models
+          emptyDir: { sizeLimit: 40Gi }
+        - name: shm
+          emptyDir: { medium: Memory, sizeLimit: 2Gi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: llm
+  labels: { app.kubernetes.io/name: llm }
+spec:
+  selector: { app.kubernetes.io/name: llm }
+  ports:
+    - { name: http, port: 8000, targetPort: http }
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: llm
+  labels: { release: neuroops-monitoring }
+spec:
+  selector:
+    matchLabels: { app.kubernetes.io/name: llm }
+  endpoints:
+    - { port: http, path: /metrics, interval: 15s }

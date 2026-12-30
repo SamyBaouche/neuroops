@@ -89,9 +89,13 @@ type PodWatcher struct {
 	Advisor Advisor
 	// Logs reads the failing container's last lines for the Advisor. Nil: no logs.
 	Logs LogReader
+	// ModelColdStart is how long an incident waits for a self-hosted model that
+	// is off or starting. 0: it is reported without the AI.
+	ModelColdStart time.Duration
 
 	seen  *dedupe
 	prMax *rateLimiter
+	cold  *coldStarts
 }
 
 // +kubebuilder:rbac:groups="",resources=pods,verbs=get;list;watch
@@ -116,6 +120,7 @@ func (r *PodWatcher) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		return ctrl.Result{}, client.IgnoreNotFound(err)
 	}
 
+	var result ctrl.Result
 	for _, rem := range r.Registry.All() {
 		finding, err := rem.Detect(ctx, &pod)
 		if err != nil {
@@ -138,29 +143,58 @@ func (r *PodWatcher) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 				"remediator", rem.Name(), "namespace", pod.Namespace, "policy", policy.Name)
 			continue
 		}
-		// The revision is part of the key: a new version that fails right after a
-		// fix is a new incident, a pod that keeps failing is not.
-		key := rem.Name() + "/" + finding.Workload.String() + "/" + finding.Container
-		if _, d := r.workload(ctx, &pod, finding.Workload); d != nil {
-			key += "/" + d.Annotations[revisionAnnotation]
+		waiting, err := r.handle(ctx, policy, &pod, rem, finding)
+		if err != nil {
+			return ctrl.Result{}, err
 		}
+		if waiting {
+			result.RequeueAfter = coldStartRetry
+		}
+	}
+	return result, nil
+}
+
+// handle plans, explains and reports one finding, once. It returns true while
+// the incident waits for a self-hosted model to start: it was reported without
+// the AI, and is reported again when the diagnosis is there.
+func (r *PodWatcher) handle(
+	ctx context.Context, policy *remediationv1alpha1.RemediationPolicy, pod *corev1.Pod,
+	rem remediator.Remediator, finding *remediator.Finding,
+) (bool, error) {
+	// The revision is part of the key: a new version that fails right after a
+	// fix is a new incident, a pod that keeps failing is not.
+	key := rem.Name() + "/" + finding.Workload.String() + "/" + finding.Container
+	if _, d := r.workload(ctx, pod, finding.Workload); d != nil {
+		key += "/" + d.Annotations[revisionAnnotation]
+	}
+	waited := r.coldStarts().waiting(key)
+	if !waited {
 		if !r.dedupe().firstSeen(key) {
-			continue
+			return false, nil
 		}
 		findingsTotal.WithLabelValues(rem.Name()).Inc()
 		r.Incidents.Open(finding.Workload.String(), rem.Name(), detectedAt(finding))
-
-		plan, err := rem.Plan(ctx, finding, &policy.Spec)
-		if err != nil {
-			return ctrl.Result{}, fmt.Errorf("%s plan: %w", rem.Name(), err)
-		}
-		plan = enforceCaps(plan, &policy.Spec)
-		plan = r.advise(ctx, policy, &pod, plan)
-		if err := r.report(ctx, policy, &pod, plan); err != nil {
-			return ctrl.Result{}, err
-		}
 	}
-	return ctrl.Result{}, nil
+
+	plan, err := rem.Plan(ctx, finding, &policy.Spec)
+	if err != nil {
+		return false, fmt.Errorf("%s plan: %w", rem.Name(), err)
+	}
+	plan = enforceCaps(plan, &policy.Spec)
+	advised, err := r.advise(ctx, policy, pod, plan)
+
+	// Only an incident no rule can fix is worth starting a GPU for.
+	wait := errors.Is(err, ai.ErrModelStarting) && aiMayDecide(plan) && r.coldStarts().wait(key, r.ModelColdStart)
+	if !wait {
+		r.coldStarts().done(key)
+	}
+	if waited && err != nil {
+		if !wait {
+			logf.FromContext(ctx).Info("Stopped waiting for the AI model", "workload", finding.Workload.String())
+		}
+		return wait, nil
+	}
+	return wait, r.report(ctx, policy, pod, advised)
 }
 
 // outcome is what happened to a plan, reported as event, log, Slack and status.
@@ -537,10 +571,21 @@ func (r *PodWatcher) dedupe() *dedupe {
 	return r.seen
 }
 
+func (r *PodWatcher) coldStarts() *coldStarts {
+	if r.cold == nil {
+		r.cold = newColdStarts()
+	}
+	return r.cold
+}
+
+// WaitingForModel returns how many incidents wait for the AI model to start.
+func (r *PodWatcher) WaitingForModel() float64 { return r.coldStarts().count() }
+
 // SetupWithManager registers the watcher with the manager.
 func (r *PodWatcher) SetupWithManager(mgr ctrl.Manager) error {
 	r.dedupe()
 	r.rateLimiter()
+	r.coldStarts()
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&corev1.Pod{}).
 		// A stuck rollout shows on the Deployment, not on its pods: requeue

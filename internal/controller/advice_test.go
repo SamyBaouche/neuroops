@@ -118,7 +118,7 @@ func TestAdviceBecomesAPlanWhenNoRuleApplies(t *testing.T) {
 	plan := refusedPlan(rollout.Name, "the last change is not an image or resources change")
 	policy := &remediationv1alpha1.RemediationPolicy{ObjectMeta: metav1.ObjectMeta{Name: "default"}}
 
-	got := r.advise(context.Background(), policy, pod, plan)
+	got, _ := r.advise(context.Background(), policy, pod, plan)
 
 	if got.Refused || got.ReportOnly || !got.AIProposed || len(got.Changes) != 1 {
 		t.Fatalf("plan = %+v, want an AI-proposed change", got)
@@ -175,7 +175,7 @@ func TestAdvisorReadsTheNewestRevision(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		r.advise(context.Background(), policy, old, refusedPlan(rollout.Name, "no rule"))
+		_, _ = r.advise(context.Background(), policy, old, refusedPlan(rollout.Name, "no rule"))
 		if got := advisor.got.Editable[probeKey]; got != badPath {
 			t.Errorf("new pod exists=%v: the AI sees %s = %q, want the failing value %q", exists, probeKey, got, badPath)
 		}
@@ -220,12 +220,12 @@ func TestAdvisorFailureKeepsThePlan(t *testing.T) {
 	plan := refusedPlan(rollout.Name, "no rule")
 	for _, err := range []error{errors.New("timeout"), ai.ErrBudget} {
 		r, rec, pod := adviceFixture(t, &fakeAdvisor{err: err})
-		if got := r.advise(context.Background(), policy, pod, plan); got != plan || len(rec.Events) != 0 {
+		if got, _ := r.advise(context.Background(), policy, pod, plan); got != plan || len(rec.Events) != 0 {
 			t.Errorf("%v: plan = %+v, want it unchanged", err, got)
 		}
 	}
 	off, _, pod := adviceFixture(t, nil)
-	if got := off.advise(context.Background(), policy, pod, plan); got != plan {
+	if got, _ := off.advise(context.Background(), policy, pod, plan); got != plan {
 		t.Error("AI off: the plan must be unchanged")
 	}
 }

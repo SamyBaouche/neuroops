@@ -278,6 +278,28 @@ demo-video: cli ## Record the CLI on the demo cluster: docs/images/demo.gif and 
 karpenter-demo: ## Ask for more CPU than the nodes have, and time Karpenter adding then removing a Spot node (about 5 min).
 	@./scripts/karpenter-demo.sh
 
+##@ Self-hosted AI on a GPU
+
+.PHONY: gpu-quota
+gpu-quota: ## Show how many GPU vCPUs AWS lets you run. One node needs 4.
+	@for q in L-3819A6DF L-DB2E81BA; do aws service-quotas get-service-quota --region $(AWS_REGION) --no-cli-pager \
+		--service-code ec2 --quota-code $$q --query 'Quota.[QuotaName,Value]' --output text; done
+	@echo "To ask for 4 (Spot): aws service-quotas request-service-quota-increase --region $(AWS_REGION) --service-code ec2 --quota-code L-3819A6DF --desired-value 4"
+
+.PHONY: gpu-on
+gpu-on: ## Install KEDA and the model server, at zero: no GPU is started, nothing more to pay.
+	@kubectl apply -f argocd/optional/self-hosted-ai.yaml
+	@echo "Ready when all three are Synced: kubectl get applications -n argocd keda nvidia-device-plugin self-hosted-ai"
+
+.PHONY: gpu-bench
+gpu-bench: ## Start the model from zero, measure it, stop it (about 20 min of GPU, less than 1 USD).
+	@./scripts/gpu-bench.sh
+
+.PHONY: gpu-off
+gpu-off: ## Remove the model server, its GPU node and KEDA.
+	@kubectl delete application self-hosted-ai -n argocd --ignore-not-found --timeout=10m
+	@kubectl delete application keda nvidia-device-plugin -n argocd --ignore-not-found --timeout=5m
+
 ##@ Operate the cluster
 
 .PHONY: promote

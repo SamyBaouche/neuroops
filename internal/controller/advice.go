@@ -59,12 +59,13 @@ func (p PodLogs) Logs(ctx context.Context, namespace, pod, container string, pre
 // goes through the policy guardrails and the pull request like any other.
 //
 // The AI is optional at every step: off, over budget, slow or wrong, the
-// original plan is reported unchanged.
+// original plan is reported unchanged. The error is only there to tell a model
+// that is starting, or failing, from one that has nothing to add.
 func (r *PodWatcher) advise(
 	ctx context.Context, policy *remediationv1alpha1.RemediationPolicy, pod *corev1.Pod, plan *remediator.Plan,
-) *remediator.Plan {
+) (*remediator.Plan, error) {
 	if r.Advisor == nil || strings.Contains(plan.RefusedReason, "disabled by the policy") {
-		return plan
+		return plan, nil
 	}
 	log := logf.FromContext(ctx)
 	f := plan.Finding
@@ -74,13 +75,18 @@ func (r *PodWatcher) advise(
 	if errors.Is(err, ai.ErrBudget) {
 		aiRequestsTotal.WithLabelValues("budget").Inc()
 		log.Info("Skipped the AI advisor: monthly budget reached", "workload", f.Workload.String())
-		return plan
+		return plan, err
+	}
+	if errors.Is(err, ai.ErrModelStarting) {
+		aiRequestsTotal.WithLabelValues("starting").Inc()
+		log.Info("The AI model is not running yet", "workload", f.Workload.String(), "detail", err.Error())
+		return plan, err
 	}
 	aiDurationSeconds.Observe(time.Since(start).Seconds())
 	if err != nil {
 		aiRequestsTotal.WithLabelValues("error").Inc()
 		log.Error(err, "AI advisor failed, reporting without it", "workload", f.Workload.String())
-		return plan
+		return plan, err
 	}
 	aiRequestsTotal.WithLabelValues("ok").Inc()
 	aiTokensTotal.WithLabelValues("input").Add(float64(advice.Usage.InputTokens))
@@ -95,7 +101,15 @@ func (r *PodWatcher) advise(
 	r.Recorder.Eventf(target, corev1.EventTypeNormal, ReasonAdvice, "[%s] %s (policy %s, mode %s)",
 		f.Remediator, adviceEvent(advice), policy.Name, effectiveMode(&policy.Spec))
 
-	return applyAdvice(plan, advice, &policy.Spec)
+	return applyAdvice(plan, advice, &policy.Spec), nil
+}
+
+// aiMayDecide returns true when the AI may turn this plan into a change. A rule
+// that has a fix, or a guardrail that refused one, has the last word. OOMKill
+// refusals are about its own memory cap: the AI must not go around it.
+func aiMayDecide(plan *remediator.Plan) bool {
+	return (plan.ReportOnly || plan.Refused) && !strings.HasPrefix(plan.RefusedReason, "guardrail:") &&
+		plan.Finding.Remediator != oomkill.Name
 }
 
 // applyAdvice merges the advice into a copy of the plan.
@@ -105,10 +119,7 @@ func applyAdvice(
 	out := *plan
 	out.Advice = adviceMarkdown(advice)
 
-	// A rule that has a fix, or a guardrail that refused one, has the last word.
-	// OOMKill refusals are about its own memory cap: the AI must not go around it.
-	noRule := plan.ReportOnly || plan.Refused
-	if !noRule || strings.HasPrefix(plan.RefusedReason, "guardrail:") || plan.Finding.Remediator == oomkill.Name {
+	if !aiMayDecide(plan) {
 		return &out
 	}
 	name := plan.Finding.Workload.Name

@@ -30,6 +30,7 @@ func FromEnv() (*Advisor, error) {
 	}
 	vals := map[string]float64{
 		"MAX_TOKENS": 1200, "TIMEOUT_SECONDS": 30, "INPUT_USD": 0, "OUTPUT_USD": 0, "MONTHLY_USD": 0,
+		"COLD_START_SECONDS": 0,
 	}
 	for name, def := range vals {
 		v, err := num(name, def)
@@ -40,8 +41,9 @@ func FromEnv() (*Advisor, error) {
 	}
 	client := &http.Client{}
 	a := &Advisor{
-		Timeout:  time.Duration(vals["TIMEOUT_SECONDS"] * float64(time.Second)),
-		InputUSD: vals["INPUT_USD"], OutputUSD: vals["OUTPUT_USD"], MonthlyBudgetUSD: vals["MONTHLY_USD"],
+		Timeout:   time.Duration(vals["TIMEOUT_SECONDS"] * float64(time.Second)),
+		ColdStart: time.Duration(vals["COLD_START_SECONDS"] * float64(time.Second)),
+		InputUSD:  vals["INPUT_USD"], OutputUSD: vals["OUTPUT_USD"], MonthlyBudgetUSD: vals["MONTHLY_USD"],
 	}
 	model, maxTokens := os.Getenv("NEUROOPS_AI_MODEL"), int(vals["MAX_TOKENS"])
 	if model == "" {
@@ -53,8 +55,15 @@ func FromEnv() (*Advisor, error) {
 			HTTP: client, Credentials: awsauth.EnvCredentials(client)}
 	case "ollama":
 		a.Backend = &Ollama{URL: os.Getenv("NEUROOPS_AI_OLLAMA_URL"), Model: model, MaxTokens: maxTokens, HTTP: client}
+	case "openai":
+		url := os.Getenv("NEUROOPS_AI_OPENAI_URL")
+		if url == "" {
+			return nil, fmt.Errorf("NEUROOPS_AI_OPENAI_URL is not set")
+		}
+		a.Backend = &OpenAI{URL: url, Model: model, Key: os.Getenv("NEUROOPS_AI_OPENAI_KEY"), MaxTokens: maxTokens,
+			HTTP: client}
 	default:
-		return nil, fmt.Errorf("unknown AI provider %q: use bedrock or ollama", provider)
+		return nil, fmt.Errorf("unknown AI provider %q: use bedrock, ollama or openai", provider)
 	}
 	return a, nil
 }

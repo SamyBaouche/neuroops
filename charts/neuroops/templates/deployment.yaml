@@ -76,6 +76,17 @@ spec:
               value: {{ .Values.ai.region | quote }}
             - name: NEUROOPS_AI_OLLAMA_URL
               value: {{ .Values.ai.ollamaURL | quote }}
+            - name: NEUROOPS_AI_OPENAI_URL
+              value: {{ .Values.ai.openaiURL | quote }}
+            {{- with .Values.ai.openaiKeySecret.name }}
+            - name: NEUROOPS_AI_OPENAI_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . }}
+                  key: {{ $.Values.ai.openaiKeySecret.key }}
+            {{- end }}
+            - name: NEUROOPS_AI_COLD_START_SECONDS
+              value: {{ .Values.ai.coldStartSeconds | quote }}
             - name: NEUROOPS_AI_TIMEOUT_SECONDS
               value: {{ .Values.ai.timeoutSeconds | quote }}
             - name: NEUROOPS_AI_MAX_TOKENS

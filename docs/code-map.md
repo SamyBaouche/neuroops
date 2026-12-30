@@ -30,6 +30,7 @@ Around it:
 | AWS account: budget, kill switch, registry, roles | `terraform/envs/global` |
 | AWS cluster, created and destroyed | `terraform/envs/demo`, built from `terraform/modules` |
 | What Argo CD installs, one file per application | `argocd/apps`, with the extra resources in `argocd/platform` |
+| The AI model on a GPU, off by default | `argocd/optional`, `argocd/platform/self-hosted-ai` |
 | Settings of Prometheus, Loki, Tempo and Alloy | `monitoring` |
 | CI, releases, documentation site | `.github/workflows` |
 

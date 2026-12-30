@@ -1,0 +1,29 @@
+# From zero to one server when an incident waits for a diagnosis, and back to zero
+# about six minutes after the last answer. No server means no GPU node: Karpenter
+# removes it.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: llm
+spec:
+  scaleTargetRef: { name: llm }
+  minReplicaCount: 0
+  maxReplicaCount: 1
+  pollingInterval: 15
+  cooldownPeriod: 60
+  triggers:
+    - type: prometheus
+      name: waiting
+      metadata:
+        serverAddress: http://prometheus-operated.monitoring.svc:9090
+        query: sum(neuroops_ai_waiting_incidents) or vector(0)
+        threshold: "1"
+        activationThreshold: "0"
+    # Stay warm: incidents often come together.
+    - type: prometheus
+      name: recent
+      metadata:
+        serverAddress: http://prometheus-operated.monitoring.svc:9090
+        query: sum(increase(neuroops_ai_requests_total{result="ok"}[5m])) or vector(0)
+        threshold: "1000"
+        activationThreshold: "0"

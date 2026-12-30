@@ -46,6 +46,7 @@ nav:
       - "0007 Amazon Bedrock by default, not a self-hosted model": adr/0007-bedrock-not-self-hosted-model.md
       - "0008 Argo CD, not Flux": adr/0008-argocd-not-flux.md
       - "0009 Karpenter on top of a small fixed node group": adr/0009-karpenter-on-a-small-base.md
+      - "0010 A self-hosted model that starts from zero": adr/0010-self-hosted-model-from-zero.md
   - Operations:
       - Environments: environments.md
       - Delivery and supply chain: delivery.md

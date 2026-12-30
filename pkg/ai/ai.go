@@ -85,6 +85,9 @@ type Advisor struct {
 	Backend Backend
 	// Timeout bounds one call. Zero means 30 seconds.
 	Timeout time.Duration
+	// ColdStart is how long an incident may wait for a self-hosted model to
+	// start. Zero: do not wait.
+	ColdStart time.Duration
 	// InputUSD and OutputUSD are prices per million tokens.
 	InputUSD, OutputUSD float64
 	// MonthlyBudgetUSD stops the calls for the rest of the month. Zero means no

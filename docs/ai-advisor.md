@@ -24,7 +24,7 @@ the last warnings and the last 80 log lines. Before the request, the operator:
 - limits every field in size.
 
 Masking is based on patterns, so it can miss an unusual format. For data that must
-not leave the network, use the `ollama` provider.
+not leave the network, use a [model you host](#host-the-model-yourself).
 
 ## Why it is safe
 
@@ -56,6 +56,35 @@ ai:
 kubectl neuroops demo    # or make ai-demo: breaks an app, shows the diagnosis, applies the fix
 ```
 
+## Host the model yourself
+
+```yaml
+ai:
+  enabled: true
+  provider: openai                     # any server with the OpenAI API, such as vLLM
+  openaiURL: http://llm.llm.svc:8000
+  model: neuroops
+  coldStartSeconds: 1200               # the server may be off: wait for it
+  inputUSDPerMillion: 0                # you pay for the GPU, not for tokens
+  outputUSDPerMillion: 0
+```
+
+`argocd/platform/self-hosted-ai` runs vLLM on a GPU node that is only on when an incident needs it:
+
+```text
+incident no rule can fix -> reported at once -> KEDA starts vLLM -> Karpenter adds a GPU node
+                                             -> diagnosis, pull request -> no GPU six minutes later
+```
+
+```bash
+make gpu-quota    # AWS often allows no GPU on a new account: ask first
+make gpu-on       # installs everything, with no GPU running
+make gpu-bench    # start time, quality and speed, in docs/results/self-hosted-ai.md
+make gpu-off
+```
+
+Why it works this way: [ADR 0010](adr/0010-self-hosted-model-from-zero.md).
+
 ## Check the quality
 
 ```bash
@@ -83,6 +112,7 @@ They are on the NeuroOps operator dashboard in Grafana.
 
 ## Limits
 
+- A model that starts from zero gives its first diagnosis after several minutes.
 - One request at a time: a slow answer delays the next incident by up to 30 seconds.
 - The monthly budget is counted in memory and starts again when the operator restarts.
 - Environment variables are explained, not changed: they are lists in Helm values.

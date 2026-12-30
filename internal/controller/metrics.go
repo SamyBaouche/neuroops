@@ -36,7 +36,7 @@ var (
 
 	aiRequestsTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: "neuroops_ai_requests_total",
-		Help: "AI advisor requests by result (ok, error, budget: the monthly cap stopped the call).",
+		Help: "AI advisor requests by result (ok, error, budget: the monthly cap stopped the call, starting: the model is not running yet).",
 	}, []string{labelResult})
 
 	aiTokensTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
@@ -69,6 +69,15 @@ var (
 func init() {
 	metrics.Registry.MustRegister(findingsTotal, remediationsTotal, detectToPRSeconds, mttrSeconds, openIncidents,
 		aiRequestsTotal, aiTokensTotal, aiCostUSD, aiDurationSeconds, aiChangesTotal)
+}
+
+// RegisterWaiting publishes how many incidents wait for the AI model. KEDA
+// starts the GPU server when it is above zero.
+func RegisterWaiting(count func() float64) {
+	metrics.Registry.MustRegister(prometheus.NewGaugeFunc(prometheus.GaugeOpts{
+		Name: "neuroops_ai_waiting_incidents",
+		Help: "Incidents that wait for a self-hosted AI model to start.",
+	}, count))
 }
 
 // InitMetrics creates the series of each remediator at zero. Prometheus only

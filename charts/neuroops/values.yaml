@@ -118,11 +118,21 @@ cost:
 # settings are masked before the request. See docs/ai-advisor.md.
 ai:
   enabled: false
-  # bedrock (EKS Pod Identity, no key) or ollama (stays in your network)
+  # bedrock (EKS Pod Identity, no key), ollama, or openai: any server with the
+  # OpenAI API, such as vLLM. The last two can stay in your network.
   provider: bedrock
   model: us.amazon.nova-2-lite-v1:0
   region: us-east-1
   ollamaURL: http://ollama.ollama.svc:11434
+  # Without /v1 at the end, e.g. http://llm.llm.svc:8000
+  openaiURL: ""
+  # Optional key, from a Secret in the release namespace.
+  openaiKeySecret:
+    name: ""
+    key: token
+  # For a model that scales to zero: how long an incident waits for it. The
+  # incident is reported at once, and again with the diagnosis. 0: do not wait.
+  coldStartSeconds: 0
   timeoutSeconds: 30
   maxTokens: 1200
   # USD per million tokens, for the cost metric and the budget.
