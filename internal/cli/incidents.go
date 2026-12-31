@@ -105,6 +105,17 @@ func FromEvents(events []corev1.Event) []Incident {
 	return out
 }
 
+// IncidentsSince keeps incidents last seen at or after cutoff. The list from
+// FromEvents is most recent first; keep each matching incident's full timeline.
+func IncidentsSince(incidents []Incident, cutoff time.Time) []Incident {
+	for i, inc := range incidents {
+		if inc.LastSeen.Before(cutoff) {
+			return incidents[:i]
+		}
+	}
+	return incidents
+}
+
 // Find returns the incident whose ID starts with ref, or whose workload is
 // ref ("Kind/name" or just "name").
 func Find(incidents []Incident, ref string) (Incident, error) {

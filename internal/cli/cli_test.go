@@ -70,6 +70,22 @@ func TestFromEventsUnparsedMessage(t *testing.T) {
 	}
 }
 
+func TestIncidentsSinceUsesLastSeen(t *testing.T) {
+	all := FromEvents(sampleEvents())
+	// The api incident started ten minutes ago, but recurred at the cutoff.
+	got := IncidentsSince(all, now.Add(-2*time.Minute))
+	if len(got) != 2 || got[1].Workload != "Deployment/api" || len(got[1].Timeline) != 2 {
+		t.Fatalf("incident recurring at the cutoff lost its history: %+v", got)
+	}
+	got = IncidentsSince(all, now.Add(-time.Minute))
+	if len(got) != 1 || got[0].Workload != "Deployment/web" {
+		t.Fatalf("last minute: %+v", got)
+	}
+	if got := IncidentsSince(all, now); len(got) != 0 || got == nil {
+		t.Fatalf("no matches should produce an empty list, got %#v", got)
+	}
+}
+
 func TestFind(t *testing.T) {
 	incidents := FromEvents(sampleEvents())
 	for _, ref := range []string{incidents[1].ID[:4], "api", "Deployment/api"} {

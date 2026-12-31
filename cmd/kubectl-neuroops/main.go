@@ -87,6 +87,14 @@ func (o *options) kubeClient() (client.Client, string, error) {
 	return c, ns, err
 }
 
+func (o *options) loadIncidents(ctx context.Context) ([]cli.Incident, error) {
+	c, ns, err := o.kubeClient()
+	if err != nil {
+		return nil, err
+	}
+	return cli.LoadIncidents(ctx, c, ns)
+}
+
 func (o *options) checkOutput() error {
 	if o.output != cli.FormatTable && o.output != cli.FormatJSON {
 		return fmt.Errorf("--output must be %s or %s", cli.FormatTable, cli.FormatJSON)
@@ -121,7 +129,7 @@ func newRoot() *cobra.Command {
 			root.AddCommand(c)
 		}
 	}
-	add(see, tuiCmd(o), incidentsCmd(o), explainCmd(o), policiesCmd(o))
+	add(see, tuiCmd(o), incidentsCmd(o, o.loadIncidents), explainCmd(o), policiesCmd(o))
 	add(try, demoCmd(o))
 	add(setup, doctorCmd(o))
 	root.SetCompletionCommandGroupID(setup)
@@ -151,27 +159,33 @@ func homeCommands(root *cobra.Command) []cli.Command {
 	return out
 }
 
-func incidentsCmd(o *options) *cobra.Command {
-	return &cobra.Command{
+func incidentsCmd(o *options, load func(context.Context) ([]cli.Incident, error)) *cobra.Command {
+	var since time.Duration
+	cmd := &cobra.Command{
 		Use:     "incidents",
 		Aliases: []string{"incident", "inc"},
 		Short:   "List the failures NeuroOps detected, their status and pull request",
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if cmd.Flags().Changed("since") && since <= 0 {
+				return fmt.Errorf("--since must be a positive duration (for example 30m)")
+			}
 			if err := o.checkOutput(); err != nil {
 				return err
 			}
-			c, ns, err := o.kubeClient()
+			incidents, err := load(cmd.Context())
 			if err != nil {
 				return err
 			}
-			incidents, err := cli.LoadIncidents(cmd.Context(), c, ns)
-			if err != nil {
-				return err
+			now := time.Now()
+			if since > 0 {
+				incidents = cli.IncidentsSince(incidents, now.Add(-since))
 			}
-			return cli.WriteIncidents(cmd.OutOrStdout(), o.theme(), incidents, o.output, time.Now())
+			return cli.WriteIncidents(cmd.OutOrStdout(), o.theme(), incidents, o.output, now)
 		},
 	}
+	cmd.Flags().DurationVar(&since, "since", 0, "Only show incidents last seen within a duration (e.g. 30m or 2h)")
+	return cmd
 }
 
 func explainCmd(o *options) *cobra.Command {
@@ -183,11 +197,7 @@ func explainCmd(o *options) *cobra.Command {
 			if err := o.checkOutput(); err != nil {
 				return err
 			}
-			c, ns, err := o.kubeClient()
-			if err != nil {
-				return err
-			}
-			incidents, err := cli.LoadIncidents(cmd.Context(), c, ns)
+			incidents, err := o.loadIncidents(cmd.Context())
 			if err != nil {
 				return err
 			}

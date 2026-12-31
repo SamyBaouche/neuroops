@@ -90,6 +90,7 @@ The operator does the work, inside the cluster. The CLI shows it, on your comput
 | `kubectl neuroops demo` | Breaks a test app, and repairs it |
 | `kubectl neuroops tui` | Live view. `o` opens the pull request of the selected incident |
 | `kubectl neuroops incidents -A`, then `explain <id>` | The list of failures, then the cause and the fix of one |
+| `kubectl neuroops incidents --since 30m -o json` | Incidents last seen in the past 30 minutes, with their full history |
 
 There is no `fix` command on purpose: a repair made directly in the cluster would not be in Git, and Argo CD would undo it.
 
